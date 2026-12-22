@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-22
+
+### Added
+
+- Opt-in browser pairing for one origin, short-lived pairing codes, revocable in-memory sessions, browser client and capture demo.
+- Persistent FIFO queue, idempotency keys, status lookup, cancellation and restart recovery.
+- Windows printing via a separately installed SumatraPDF executable.
+- Configurable CUPS media and orientation, capture-only request guard, packaging and cross-platform CI.
+
+### Changed
+
+- Requires Node.js 22.13+ with built-in SQLite and a private, writable state directory.
+- Capture directories on POSIX must be owned by the current user and private.
+- Concurrent submissions are queued. Local requests still wait for adapter acknowledgement by default.
+
+## [0.1.0]
+
 ### Added
 
 - Loopback-only PDF intake for authenticated local processes.

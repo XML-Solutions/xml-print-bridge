@@ -2,3 +2,9 @@ node_modules/
 .env
 .env.*
 *.log
+*.sqlite*
+*.pdf
+*.tgz
+capture/
+.xml-print-bridge/
+coverage/

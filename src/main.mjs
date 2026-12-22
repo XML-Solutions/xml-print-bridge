@@ -1,12 +1,67 @@
+#!/usr/bin/env node
+import { accessSync, constants, mkdirSync, statSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { createBridge } from './server.mjs'
-import { captureAdapter, cupsAdapter } from './adapters.mjs'
+import { createPairing } from './pairing.mjs'
+import { captureAdapter, cupsAdapter, windowsAdapter } from './adapters.mjs'
 
-const mode = process.env.XML_PRINT_MODE ?? 'capture'
-const port = Number(process.env.XML_PRINT_PORT ?? '17892')
+const env = process.env
+const mode = env.XML_PRINT_MODE ?? 'capture'
+const port = Number(env.XML_PRINT_PORT ?? '17892')
 if (!Number.isSafeInteger(port) || port < 1 || port > 65535) throw new Error('Invalid XML_PRINT_PORT.')
-if (!['capture', 'cups'].includes(mode)) throw new Error('XML_PRINT_MODE must be capture or cups.')
-const submit = mode === 'capture'
-  ? captureAdapter(process.env.XML_PRINT_CAPTURE_DIR)
-  : cupsAdapter(process.env.XML_PRINT_PRINTER)
-const server = createBridge({ token: process.env.XML_PRINT_TOKEN, mode, submit })
-server.listen(port, '127.0.0.1', () => console.log('XML Print Bridge: http://127.0.0.1:' + port + ' (' + mode + ')'))
+if (process.platform !== 'win32') process.umask(0o077)
+
+function checkDirectory(dir) {
+  const info = statSync(dir)
+  if (!info.isDirectory() || (process.platform !== 'win32' && (info.uid !== process.getuid() || (info.mode & 0o077)))) {
+    throw new Error('Use a private directory owned by this user (chmod 700).')
+  }
+  accessSync(dir, constants.W_OK)
+}
+
+function destination() {
+  const printer = env.XML_PRINT_PRINTER
+  if (mode === 'capture') {
+    const submit = captureAdapter(env.XML_PRINT_CAPTURE_DIR)
+    checkDirectory(env.XML_PRINT_CAPTURE_DIR)
+    return { submit, target: JSON.stringify([mode, resolve(env.XML_PRINT_CAPTURE_DIR)]) }
+  }
+  if (mode === 'cups') {
+    const media = env.XML_PRINT_MEDIA ?? 'w283h142'
+    const orientation = env.XML_PRINT_ORIENTATION ?? '4'
+    return { submit: cupsAdapter(printer, media, orientation), target: JSON.stringify([mode, printer, media, orientation]) }
+  }
+  if (mode === 'windows') {
+    if (process.platform !== 'win32') throw new Error('Windows mode requires Windows.')
+    const submit = windowsAdapter(printer, env.XML_PRINT_SUMATRA)
+    accessSync(env.XML_PRINT_SUMATRA, constants.X_OK)
+    return { submit, target: JSON.stringify([mode, printer]) }
+  }
+  throw new Error('XML_PRINT_MODE must be capture, cups or windows.')
+}
+
+const args = process.argv.slice(2)
+let pairing
+if (args.length) {
+  if (args.length !== 2 || args[0] !== '--pair' || !process.stderr.isTTY || !process.stdin.isTTY) {
+    throw new Error('Run --pair https://your-app.example in an interactive terminal.')
+  }
+  pairing = createPairing(args[1], code => {
+    console.error('Only enter this code at ' + pairing.origin + ' (2 minutes): ' + code)
+  })
+}
+const adapter = destination()
+const state = resolve(env.XML_PRINT_STATE_DIR ?? join(homedir(), '.xml-print-bridge', String(port)))
+mkdirSync(state, { recursive: true, mode: 0o700 })
+checkDirectory(state)
+const server = createBridge({ token: env.XML_PRINT_TOKEN, mode, pairing,
+  file: join(state, 'queue.sqlite'), ...adapter })
+server.listen(port, '127.0.0.1', () => {
+  console.log('XML Print Bridge: http://127.0.0.1:' + port + ' (' + mode + ')')
+  if (pairing) {
+    console.error('Press Enter to revoke the current session and issue a fresh code. Ctrl+C stops the bridge.')
+    process.stdin.on('data', () => pairing.issue())
+    pairing.issue()
+  }
+})

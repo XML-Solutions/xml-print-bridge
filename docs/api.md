@@ -1,0 +1,75 @@
+# API and recovery
+
+The listener is IPv4 loopback only. XML_PRINT_PORT defaults to 17892.
+Use a fresh random XML_PRINT_TOKEN (32–128 URL-safe characters) for trusted
+local requests without Origin. The web session and local credential are
+distinct and cannot be exchanged. Each web origin has its own job namespace.
+
+## Local example
+
+From a trusted local process with the same environment and a synthetic PDF:
+
+```sh
+curl --fail-with-body http://127.0.0.1:17892/v1/jobs \
+  -H "Authorization: Bearer $XML_PRINT_TOKEN" \
+  -H 'Content-Type: application/pdf' -H 'Prefer: respond-async' \
+  -H 'Idempotency-Key: demo-001' -H 'X-Capture-Only: 1' \
+  --data-binary @label.pdf
+```
+
+Remove X-Capture-Only only when physical output is intended.
+Use the returned ID for GET or DELETE with the same authorization header.
+
+| Method | Path | Result |
+| --- | --- | --- |
+| GET | /health | Service name and mode. Does not check the printer. |
+| POST | /v1/pair | Web only. X-Pairing-Code grants a bearer token and expiry in epoch milliseconds. |
+| POST | /v1/jobs | HTTP 202 with id and status. Web requests always return asynchronously. |
+| GET | /v1/jobs/{id} | Status, copies, created and updated in epoch milliseconds. |
+| DELETE | /v1/jobs/{id} | Cancel only while queued. Returns the updated receipt. |
+
+Send application/pdf with Content-Length, maximum 2 MiB. The browser computes
+length for a Blob. Optional X-Print-Copies is 1–100. Capture produces one file
+per job regardless of copies. Idempotency-Key is required on web and recommended
+locally. Use 1–128 ASCII letters, digits, dots, underscores, colons or hyphens.
+A duplicate key returns the existing job. Changing bytes, copies or destination
+with the same key returns 409. Cancellation does not free that key.
+
+Local clients without Prefer: respond-async wait for the adapter, preserving
+the 0.1 response. Use asynchronous mode for batches and poll at a moderate
+interval. The browser client exposes pair, submit, status and cancel.
+A typical first asynchronous response looks like this:
+
+```json
+{"ok":true,"id":"00000000-0000-4000-8000-000000000001","status":"queued","copies":1,"created":1797900000000,"updated":1797900000000}
+```
+
+## Failure handling
+
+- 400, 411, 413 or 415 indicate invalid input. 401 requires authentication.
+  403 indicates a host or origin restriction. Unknown jobs return 404.
+- 409 indicates a conflict, a non-queued job or a capture-only guard.
+  429 indicates eight active uploads or 100 unfinished jobs. Back off.
+- 502, 503 or a network timeout may leave the outcome unknown. Check status
+  or resubmit with the same key within the retention window. Never retry
+  with a fresh key until an operator has verified the original outcome.
+
+## Storage
+
+The queue uses one SQLite file in XML_PRINT_STATE_DIR, defaulting to
+`~/.xml-print-bridge/<port>`. Use a private local directory with a single
+bridge instance. On restart queued jobs resume FIFO, including jobs from
+previous sessions. A changed destination with pending work blocks startup.
+Return to the original destination to drain the queue. Keep the state
+directory stable across upgrades. Stop the process before moving it.
+
+Jobs move from queued to submitting, then captured, spooled or unconfirmed.
+A cancelled job never reaches the adapter. An interrupted handoff becomes
+unconfirmed on restart. No automatic replay of ambiguous submissions.
+The helper's success only acknowledges submission. Check the OS spooler
+and physical output before deciding whether to print again.
+
+PDF blobs are removed from job rows on terminal status. Receipt metadata and
+deduplication keys are retained for 24 hours after completion, then pruned
+on startup, hourly and on submission. A key can create a new job after expiry.
+Capture files stay until manually removed. Monitor free disk space.

@@ -1,73 +1,99 @@
 import http from 'node:http'
-import { randomUUID, timingSafeEqual } from 'node:crypto'
+import { matches } from './pairing.mjs'
+import { openQueue } from './queue.mjs'
 
 const MAX_BYTES = 2 * 1024 * 1024
+const jobRoute = /^\/v1\/jobs\/([a-f0-9-]{36})$/
 
-export function createBridge({ token, submit, mode }) {
+export function createBridge({ token, submit, mode, pairing, file, target = mode }) {
   if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{32,128}$/.test(token)) {
     throw new Error('Set XML_PRINT_TOKEN to 32–128 URL-safe characters.')
   }
-  const credential = Buffer.from('Bearer ' + token)
-  let busy = false
-  const server = http.createServer({ requestTimeout: 10_000, headersTimeout: 5_000, connectionsCheckingInterval: 1000 }, async (req, res) => {
-    const reply = (status, body, close = false) => {
+  let queue
+  let uploads = 0
+  const server = http.createServer({
+    requestTimeout: 10_000, headersTimeout: 5_000, connectionsCheckingInterval: 1000
+  }, (req, res) => {
+    const reply = (status, body) => {
+      if (res.destroyed || res.headersSent) return
       res.writeHead(status, {
-        'Content-Type': 'application/json; charset=utf-8',
-        'Cache-Control': 'no-store',
-        ...(close ? { Connection: 'close' } : {})
+        'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store',
+        ...(status >= 400 ? { Connection: 'close' } : {})
       })
       res.end(JSON.stringify(body))
     }
-    const port = server.address()?.port
-    if (req.headers.origin !== undefined ||
-        !['localhost:' + port, '127.0.0.1:' + port].includes(req.headers.host)) {
-      return reply(403, { ok: false, code: 'local_client_required' }, true)
-    }
-    if (req.method === 'GET' && req.url === '/health') {
-      return reply(200, { ok: true, service: 'xml-print-bridge', mode })
-    }
-    if (req.method !== 'POST' || req.url !== '/v1/jobs') {
-      return reply(404, { ok: false, code: 'not_found' }, true)
-    }
-    const provided = Buffer.from(req.headers.authorization ?? '')
-    if (provided.length !== credential.length || !timingSafeEqual(provided, credential)) {
-      return reply(401, { ok: false, code: 'unauthorized' }, true)
-    }
-    if (req.headers['content-type'] !== 'application/pdf') {
-      return reply(415, { ok: false, code: 'pdf_required' }, true)
-    }
-    const size = Number(req.headers['content-length'])
-    if (!Number.isSafeInteger(size) || size < 1) {
-      return reply(411, { ok: false, code: 'content_length_required' }, true)
-    }
-    if (size > MAX_BYTES) return reply(413, { ok: false, code: 'pdf_too_large' }, true)
-    const copies = Number(req.headers['x-print-copies'] ?? '1')
-    if (!Number.isInteger(copies) || copies < 1 || copies > 100) {
-      return reply(400, { ok: false, code: 'invalid_copies' }, true)
-    }
-    if (busy) return reply(429, { ok: false, code: 'busy' }, true)
-    busy = true
-    try {
-      let bytes = 0
+    const fail = (status, code) => reply(status, { ok: false, code })
+    async function handle() {
+      const port = server.address()?.port
+      const { origin, authorization } = req.headers
+      const web = origin !== undefined
+      if (!['localhost:' + port, '127.0.0.1:' + port].includes(req.headers.host) ||
+          (web && origin !== pairing?.origin)) return fail(403, 'local_client_required')
+      if (web) {
+        res.setHeader('Vary', 'Origin')
+        res.setHeader('Access-Control-Allow-Origin', origin)
+        if (req.method === 'OPTIONS') {
+          res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE')
+          res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Print-Copies, Idempotency-Key, Prefer, X-Pairing-Code, X-Capture-Only')
+          if (req.headers['access-control-request-private-network'] === 'true') {
+            res.setHeader('Access-Control-Allow-Private-Network', 'true')
+          }
+          return reply(204)
+        }
+        if (req.method === 'POST' && req.url === '/v1/pair') {
+          const grant = pairing.exchange(req.headers['x-pairing-code'])
+          return grant ? reply(200, { ok: true, ...grant }) : fail(401, 'pairing_denied')
+        }
+      }
+      if (req.method === 'GET' && req.url === '/health') {
+        if (!queue.healthy) return fail(503, 'storage_failure')
+        return reply(200, { ok: true, service: 'xml-print-bridge', mode })
+      }
+      if (web ? !pairing.accepts(authorization) : !matches(authorization, 'Bearer ' + token)) {
+        return fail(401, 'unauthorized')
+      }
+      const owner = origin ?? 'local'
+      const id = jobRoute.exec(req.url)?.[1]
+      if (id && ['GET', 'DELETE'].includes(req.method)) {
+        if (!queue.get(owner, id)) return fail(404, 'not_found')
+        if (req.method === 'DELETE' && !queue.cancel(owner, id)) return fail(409, 'not_queued')
+        return reply(200, { ok: true, ...queue.get(owner, id) })
+      }
+      if (req.method !== 'POST' || req.url !== '/v1/jobs') return fail(404, 'not_found')
+      if (req.headers['x-capture-only'] !== undefined && mode !== 'capture') return fail(409, 'capture_required')
+      const key = req.headers['idempotency-key']
+      if ((web || key !== undefined) && !/^[A-Za-z0-9_.:-]{1,128}$/.test(key ?? '')) {
+        return fail(400, 'invalid_idempotency_key')
+      }
+      if (req.headers['content-type'] !== 'application/pdf') return fail(415, 'pdf_required')
+      const size = Number(req.headers['content-length'])
+      if (!Number.isSafeInteger(size) || size < 1) return fail(411, 'content_length_required')
+      if (size > MAX_BYTES) return fail(413, 'pdf_too_large')
+      const copies = Number(req.headers['x-print-copies'] ?? '1')
+      if (!Number.isInteger(copies) || copies < 1 || copies > 100) return fail(400, 'invalid_copies')
+      if (uploads >= 8) return fail(429, 'busy')
       const chunks = []
-      for await (const chunk of req) {
-        bytes += chunk.length
-        chunks.push(chunk)
+      uploads++
+      try {
+        for await (const chunk of req) chunks.push(chunk)
+      } finally {
+        uploads--
       }
-      const pdf = Buffer.concat(chunks, bytes)
-      if (bytes !== size || !pdf.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
-        return reply(400, { ok: false, code: 'invalid_pdf' })
-      }
-      const id = randomUUID()
-      await submit({ id, pdf, copies })
-      return reply(202, { ok: true, id, status: mode === 'capture' ? 'captured' : 'spooled' })
-    } catch {
-      if (!res.destroyed && !res.headersSent) {
-        return reply(502, { ok: false, code: 'submission_unconfirmed' }, true)
-      }
-    } finally {
-      busy = false
+      const pdf = Buffer.concat(chunks)
+      if (pdf.length !== size || pdf.subarray(0, 5).toString() !== '%PDF-') return fail(400, 'invalid_pdf')
+      if (web && !pairing.accepts(authorization)) return fail(401, 'unauthorized')
+      const job = queue.enqueue({ owner, key, pdf, copies })
+      if (job.error) return fail(job.error === 'key_conflict' ? 409 : 429, job.error)
+      if (web || req.headers.prefer === 'respond-async') return reply(202, { ok: true, ...job })
+      const status = await queue.wait(owner, job.id)
+      if (status === 'unconfirmed') return fail(502, 'submission_unconfirmed')
+      return reply(202, { ok: true, id: job.id, status })
     }
+    handle().catch(() => fail(503, 'request_unconfirmed'))
   })
+  server.once('listening', () => {
+    queue = openQueue({ file, target, mode, submit })
+  })
+  server.once('close', () => void queue?.close())
   return server
 }

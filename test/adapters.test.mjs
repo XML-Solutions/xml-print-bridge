@@ -13,7 +13,7 @@ test('capture writes exact bytes privately and does not overwrite a job', async 
   await submit(job)
   const out = join(dir, 'fake-id.pdf')
   assert.deepEqual(await readFile(out), job.pdf)
-  assert.equal((await stat(out)).mode & 0o077, 0)
+  if (process.platform !== 'win32') assert.equal((await stat(out)).mode & 0o077, 0)
   await assert.rejects(submit(job), { code: 'EEXIST' })
 })
 

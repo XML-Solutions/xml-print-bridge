@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XML Print Bridge | Capture demo</title>
+<main>
+  <h1>XML Print Bridge</h1>
+  <p>Local PDF capture demo. Use a synthetic PDF up to 2 MiB.</p>
+  <p><label>One-time code <input id="code" type="password" autocomplete="off"></label>
+  <button id="pair">Pair</button></p>
+  <p><label>PDF <input type="file" id="pdf" accept="application/pdf"></label>
+  <button id="send" disabled>Capture</button></p>
+  <output id="result" aria-live="polite">Waiting for pairing</output>
+</main>
+<script type="module" src="/demo.mjs"></script>
+</html>
