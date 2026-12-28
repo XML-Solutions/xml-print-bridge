@@ -65,8 +65,7 @@ namespace XmlPrintBridge
             jobs.Resize += (s, e) => jobs.Fit(180, 0, 70, 170);
             codeText.Input.ReadOnly = true;
 
-            var label = new Card { ColumnCount = 1 };
-            label.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            var label = new Section(1);
             Row(label, Heading("Vista previa"));
             label.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             label.Controls.Add(preview, 0, label.RowCount++);
@@ -74,9 +73,7 @@ namespace XmlPrintBridge
             Row(label, previewText);
             Row(label, Bar(test, other));
 
-            var setup = new Card { ColumnCount = 2 };
-            setup.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            setup.ColumnStyles.Add(new ColumnStyle());
+            var setup = new Section(2);
             Wide(setup, Heading("Impresora"));
             Row(setup, printers, rotate);
             paperText.Margin = new Padding(0, 8, 0, 18);
@@ -92,28 +89,26 @@ namespace XmlPrintBridge
             setup.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             setup.RowCount++;
 
-            var list = new Card { ColumnCount = 2 };
-            list.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            list.ColumnStyles.Add(new ColumnStyle());
-            var title = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty, BackColor = Theme.Surface, Anchor = AnchorStyles.Left };
+            var list = new Section(2, true) { Padding = new Padding(0, 18, 0, 0) };
+            var title = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty, BackColor = Theme.Base, Anchor = AnchorStyles.Left };
             var name = Heading("Cola");
             name.Margin = new Padding(0, 0, 14, 0);
             queue.Margin = new Padding(0, 3, 0, 0);
             title.Controls.AddRange(new Control[] { name, queue });
             Row(list, title, Bar(hold, cancel, purge));
             list.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            var body = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Surface, Margin = new Padding(0, 10, 0, 0) };
+            var body = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Base, Margin = new Padding(0, 10, 0, 0) };
             empty.Location = new Point(6, 36);
             body.Controls.Add(empty);
             body.Controls.Add(jobs);
             list.Controls.Add(body, 0, list.RowCount++);
             list.SetColumnSpan(body, 2);
 
-            var page = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(16, 0, 16, 8), ColumnCount = 2, BackColor = Theme.Base };
+            var page = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(28, 4, 28, 8), ColumnCount = 2, BackColor = Theme.Base };
             page.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 54));
             page.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 46));
-            page.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));
-            page.RowStyles.Add(new RowStyle(SizeType.Absolute, 332));
+            page.RowStyles.Add(new RowStyle(SizeType.Absolute, 64));
+            page.RowStyles.Add(new RowStyle(SizeType.Absolute, 326));
             page.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             page.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
             page.Controls.Add(Brand(), 0, 0);
@@ -122,9 +117,9 @@ namespace XmlPrintBridge
             status.TextAlign = ContentAlignment.MiddleRight;
             status.Margin = Padding.Empty;
             page.Controls.Add(status, 1, 0);
-            label.Margin = new Padding(0, 0, 6, 6);
-            setup.Margin = new Padding(6, 0, 0, 6);
-            list.Margin = new Padding(0, 6, 0, 0);
+            label.Margin = new Padding(0, 0, 24, 20);
+            setup.Margin = new Padding(24, 0, 0, 20);
+            list.Margin = Padding.Empty;
             page.Controls.Add(label, 0, 1);
             page.Controls.Add(setup, 1, 1);
             page.Controls.Add(list, 0, 2);
@@ -208,7 +203,7 @@ namespace XmlPrintBridge
 
         static FlowLayoutPanel Bar(params Control[] items)
         {
-            var bar = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty, BackColor = Theme.Surface };
+            var bar = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty, BackColor = Theme.Base };
             items[items.Length - 1].Margin = Padding.Empty;
             bar.Controls.AddRange(items);
             return bar;
@@ -501,6 +496,7 @@ namespace XmlPrintBridge
             paperText.Text = paper == null ? "El driver no informa el tamaño del papel."
                 : "Papel en Windows: " + paper + (fits ? "" : ". No coincide con la etiqueta.");
             if (printers.SelectedItem as string == CaptureChoice) paperText.Text = "Los PDF se guardan sin imprimir.";
+            if (printers.SelectedItem == null) paperText.Text = "";
         }
 
         static Color StatusColor(string value) => value == "spooled" || value == "captured" ? Theme.Emerald

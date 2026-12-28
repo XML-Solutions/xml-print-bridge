@@ -81,11 +81,10 @@ namespace XmlPrintBridge
         {
             base.OnPaint(e);
             if (label == null) return;
-            var scale = Math.Min((Width - 16) / label.Width, (Height - 16) / label.Height);
+            var scale = Math.Min(Width / label.Width, Height / label.Height);
             if (scale <= 0) return;
             var paper = new RectangleF(0, 0, (float)(label.Width * scale), (float)(label.Height * scale));
-            paper.Offset((Width - paper.Width) / 2, (Height - paper.Height) / 2);
-            e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                        e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
             e.Graphics.FillRectangle(Brushes.White, paper);
             e.Graphics.SetClip(paper);
             if (turned && label.Width > label.Height)

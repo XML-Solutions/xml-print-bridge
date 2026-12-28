@@ -1,126 +1,126 @@
-# XML Print Bridge
+<h1><img src="windows/assets/icon.svg" width="40" alt="" align="center"> XML Print Bridge</h1>
 
-Submit PDFs to a local print queue from a trusted process or a paired web app.
-The bridge runs on 127.0.0.1 and uses Node.js and SQLite. No cloud account,
-printer driver bundle or npm runtime dependencies. Apache-2.0.
+[![CI](https://fluxstats.xmls.app/api/badges/github/ci?owner=zSnowww&repo=xml-print-bridge&workflow=ci.yml&theme=xml-studio&style=outline)](https://github.com/zSnowww/xml-print-bridge/actions/workflows/ci.yml)
+[![Release](https://fluxstats.xmls.app/api/badges/github/release?owner=zSnowww&repo=xml-print-bridge&theme=xml-studio&style=outline)](https://github.com/zSnowww/xml-print-bridge/releases)
+[![License](https://fluxstats.xmls.app/api/badges/static?label=LICENSE&value=Apache-2.0&theme=xml-studio&style=outline)](LICENSE)
 
-| Output | Requirements | Validation |
-| --- | --- | --- |
-| Capture (default) | Private folder | Local PDF round trip in Chromium |
-| CUPS | Linux with a configured queue and `lp` | Simulated spooler |
-| Windows (experimental) | Installed Windows printer and SumatraPDF | Simulated executable |
+Print labels from your web app to the printer on the desk, without the browser's
+print dialog. Your page creates a PDF, and a small program on that computer sends
+it to the printer. No cloud account and no npm runtime dependencies.
 
-## Windows installer
+![The Windows application: label preview, printer, web pairing and print queue](docs/images/windows.png)
 
-`XML-Print-Bridge-Setup-0.5.0.exe` needs Windows 10 or 11 (64-bit) and the
-printer driver. It includes Node.js and SumatraPDF, installs for the current
-user and leaves an icon next to the clock. Choose a printer, click **Guardar**
-and print the test label. The window previews each label and can hold, cancel
-or purge the queue. The generic one has a ruler that must measure 80 mm
-on paper. The installer
-is not code-signed, so Windows may ask for confirmation. Settings, queue, log
-and captured PDFs live in `%LOCALAPPDATA%\XML Print Bridge` and remain after
-uninstalling. Build it on Linux with [`windows/build.sh`](windows/build.sh).
+## Why
 
-## Run from source
+Browsers cannot print silently to a chosen printer. Every label opens a dialog
+where the size, scale or printer can be wrong. XML Print Bridge gives your page a
+fixed printer and a queue that survives restarts and does not print twice when a
+request is retried. You design the label: anything that produces a PDF works.
 
-Use Node.js 22.13+ with built-in SQLite. Run the following from a checkout.
-For a packaged installation use `npm install ./xml-print-bridge-0.5.0.tgz`
-and replace `npm start --` with `npx --no-install xml-print-bridge`.
+## How it works
 
-## First capture on Linux or macOS
+```mermaid
+flowchart LR
+  A[Your web page] -- PDF --> B[Bridge<br>127.0.0.1:17892]
+  B --> C[(Queue)]
+  C --> D[Windows or CUPS driver]
+  D --> E[Label printer]
+```
+
+1. The bridge runs on the computer with the printer and accepts one web origin.
+2. A person types a one-time code in your page to pair it for up to 8 hours.
+3. Your page sends the PDF with a key. The same key never creates a second job.
+4. The bridge hands it to the driver and reports the result.
+
+## Get started
+
+**Windows:** download the installer from
+[Releases](https://github.com/zSnowww/xml-print-bridge/releases/latest), choose a
+printer and print the test label. See the [Windows guide](docs/windows.md).
+
+**Linux, macOS or from source:** with Node.js 22.13 or newer, follow
+[Run from source](docs/configuration.md). It starts by saving PDFs to a folder, so
+you can try everything without a printer.
+
+## Use it in your web app
 
 ```sh
-npm ci --offline --ignore-scripts --no-audit --no-fund
-npm test
-export XML_PRINT_MODE=capture
-export XML_PRINT_CAPTURE_DIR="$HOME/.xml-print-capture"
-mkdir -p -m 700 "$XML_PRINT_CAPTURE_DIR"
-export XML_PRINT_TOKEN="$(node -p "require('node:crypto').randomBytes(32).toString('base64url')")"
-npm start -- --pair http://127.0.0.1:5187
+npm install github:zSnowww/xml-print-bridge
 ```
-
-## First capture on Windows (PowerShell)
-
-```powershell
-npm.cmd ci --offline --ignore-scripts --no-audit --no-fund
-npm.cmd test
-$env:XML_PRINT_MODE = 'capture'
-$env:XML_PRINT_CAPTURE_DIR = Join-Path $env:LOCALAPPDATA 'XMLPrintCapture'
-New-Item -ItemType Directory -Force -Path $env:XML_PRINT_CAPTURE_DIR | Out-Null
-$env:XML_PRINT_TOKEN = node -p "require('node:crypto').randomBytes(32).toString('base64url')"
-npm.cmd start -- --pair http://127.0.0.1:5187
-```
-
-## Try the browser demo
-
-In another terminal run `npm run demo` (PowerShell: `npm.cmd run demo`).
-Open <http://127.0.0.1:5187/>. Enter the code from the bridge terminal,
-choose a synthetic PDF up to 2 MiB and click **Capture**. Compare the job ID
-to the PDF filename. This demo always requests capture-only mode.
-
-The code expires in two minutes or after five attempts. Press Enter in the
-bridge terminal to revoke the current session and issue a new code.
-Ctrl+C stops the bridge. Without `--pair`, browser requests are denied.
-
-## Integrate a web app
-
-Start the bridge with `--pair https://app.example.org` instead of the demo
-origin. Use an exact trusted origin without a path or trailing slash. Serve
-the client module yourself or import it from the installed package.
 
 ```js
 import { createPrintClient } from 'xml-print-bridge/client'
 
-const bridge = createPrintClient()
-await bridge.pair(codeFromUser)
-const job = await bridge.submit(pdfBlob, { key: savedPrintRequestId, copies: 1 })
-const receipt = await bridge.status(job.id)
-console.log(receipt.status)
+const printer = createPrintClient()
+await printer.pair(codeTypedByTheUser)
+
+// Save the key before sending. Reuse it to retry, change it to reprint.
+const job = await printer.submit(pdfBlob, { key: savedRequestId, copies: 1 })
+const { status } = await printer.status(job.id)
 ```
 
-Generate a unique key per intended print, e.g. with `crypto.randomUUID()`,
-and save it before the first request. Reuse that key for the same PDF and
-copy count if the response is lost. Keep the client in memory. A page reload
-requires a fresh pairing code. Allow the loopback endpoint in your app's
-`connect-src` policy. Browser local network permission may be required.
-Validate your deployed HTTPS origin and browser policy before rolling out.
-Never put XML_PRINT_TOKEN in browser code or build variables.
+`spooled` means that the system accepted the label, not that it is on paper. If
+your site has a Content-Security-Policy, allow `http://127.0.0.1:17892` in
+`connect-src`. All requests are in the [API reference](docs/api.md).
 
-## Print to a device
+## Want to integrate it into your workflow? Copy this to your LLM
 
-Stop capture mode first. Keep the token in the local process environment.
-Use a dedicated state directory per destination. Confirm paper size,
-orientation and scaling with a single synthetic label before printing batches.
+Open your project in Claude Code, Codex, Cursor or a similar assistant and paste:
 
-### Windows
+```text
+Add label printing to this project with XML Print Bridge.
 
-Install the printer and [SumatraPDF](https://www.sumatrapdfreader.org/free-pdf-reader)
-separately. Set the correct paper size in printer preferences. The helper
-keeps the PDF orientation unless `XML_PRINT_ROTATE=1`. It uses [silent named printing](https://www.sumatrapdfreader.org/docs/Command-line-arguments)
-with actual size and an explicit copy count. No default-printer fallback.
+Before writing code, read this guide completely and follow its rules:
+https://raw.githubusercontent.com/zSnowww/xml-print-bridge/main/docs/integrate-with-ai.md
 
-```powershell
-$env:XML_PRINT_MODE = 'windows'
-$env:XML_PRINT_PRINTER = 'Your installed queue name'
-$env:XML_PRINT_SUMATRA = 'C:\Program Files\SumatraPDF\SumatraPDF.exe'
-$env:XML_PRINT_STATE_DIR = Join-Path $env:LOCALAPPDATA 'XMLPrintWindows'
-npm.cmd start
+If you cannot open it, stop and ask me to paste it. Do not guess the API.
+Inspect this repository first, ask me only what you cannot find out, and show me
+a short plan before changing files. Work in capture mode and never send anything
+to a real printer without my approval. When you finish, go through the guide's
+checklist and tell me what you verified and what is still pending.
 ```
 
-### Linux CUPS
+The [guide](docs/integrate-with-ai.md) covers the questions to ask, the security
+rules, the label format, each status and error, and the final checks.
 
-```sh
-export XML_PRINT_MODE=cups XML_PRINT_PRINTER=Label_Printer
-export XML_PRINT_STATE_DIR="$HOME/.xml-print-cups"
-export XML_PRINT_MEDIA=w283h142 XML_PRINT_ORIENTATION=4
-npm start
-```
+## Status
 
-The sample media and orientation are the defaults for a 100 × 50 mm label.
-Choose a supported media name with `lpoptions -p Label_Printer -l`.
-A 4 × 2 inch label is 101.6 × 50.8 mm and needs a matching driver profile.
+| Output | Checked with |
+| --- | --- |
+| Capture | Automated tests and Chromium |
+| Windows | Automated tests, and the installer under Wine with a virtual printer |
+| Linux with CUPS | Automated tests with a simulated spooler |
 
-See the [API and recovery guide](docs/api.md), [security model](SECURITY.md)
-and [contribution guide](CONTRIBUTING.md). An accepted job is not proof of
-physical output. Check the device before reissuing any uncertain job.
+It is a 0.x release. If you try a real printer, a
+[printer report](https://github.com/zSnowww/xml-print-bridge/issues/new?template=printer.yml)
+helps others.
+
+Current limits:
+
+- One web origin and one printer per bridge.
+- A page reload asks for a new code.
+- The Windows interface is in Spanish, and its installer is not code-signed.
+- There is no macOS printing backend, only capture.
+- The paper size comes from the driver. The loaded roll is not detected.
+
+## What is in this repository
+
+| Path | Purpose |
+| --- | --- |
+| [`src/`](src) | The bridge: HTTP server, pairing, queue, printer adapters and browser client |
+| [`examples/`](examples) | Browser demo |
+| [`windows/`](windows) | Tray application in C#, label preview and installer |
+| [`test/`](test) | Automated tests. None of them prints |
+| [`docs/`](docs) | [Configuration](docs/configuration.md), [Windows](docs/windows.md), [API](docs/api.md) and [AI guide](docs/integrate-with-ai.md) |
+
+Read the [security model](SECURITY.md) before deploying it, and
+[CONTRIBUTING](CONTRIBUTING.md) before sending changes.
+
+## License
+
+[Apache-2.0](LICENSE). The XML Studio name and logo are not covered by it: replace
+them if you distribute a modified version. The Windows installer includes
+[SumatraPDF](https://www.sumatrapdfreader.org/) (GPLv3), Node.js, PDFium, Plus
+Jakarta Sans and JetBrains Mono under their own licenses, installed in `licenses`.
+
+Made by [XML Studio](https://xmls.app).

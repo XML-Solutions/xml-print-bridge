@@ -5,7 +5,8 @@
 AppId={{6F0B7C1E-3C55-4B0B-9B67-5E0E5D3B6A41}
 AppName={#Name}
 AppVersion={#Version}
-AppPublisher=XML Solutions
+AppPublisher=XML Studio
+AppPublisherURL=https://xmls.app
 DefaultDirName={localappdata}\Programs\{#Name}
 PrivilegesRequired=lowest
 DisableDirPage=yes

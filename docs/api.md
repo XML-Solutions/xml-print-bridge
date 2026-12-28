@@ -66,13 +66,23 @@ in that stream, so do not log it.
 
 ## Failure handling
 
-- 400, 411, 413 or 415 indicate invalid input. 401 requires authentication.
-  403 indicates a host or origin restriction. Unknown jobs return 404.
-- 409 indicates a conflict, a non-queued job or a capture-only guard.
-  429 indicates eight active uploads or 100 unfinished jobs. Back off.
-- 502, 503 or a network timeout may leave the outcome unknown. Check status
-  or resubmit with the same key within the retention window. Never retry
-  with a fresh key until an operator has verified the original outcome.
+Errors have the form `{"ok":false,"code":"..."}`.
+
+| HTTP | Codes |
+| --- | --- |
+| 400 | `invalid_idempotency_key`, `invalid_copies`, `invalid_pdf` |
+| 401 | `pairing_denied`, `unauthorized` |
+| 403 | `local_client_required`: wrong Host header, or an origin that is not paired |
+| 404 | `not_found`, `document_unavailable` |
+| 409 | `key_conflict`, `not_queued`, `capture_required` |
+| 411, 413, 415 | `content_length_required`, `pdf_too_large`, `pdf_required` |
+| 429 | `busy`: eight uploads in progress. `queue_full`: 100 unfinished jobs |
+| 502 | `submission_unconfirmed`: the printer helper failed or timed out |
+| 503 | `request_unconfirmed`, `storage_failure` |
+
+After 502, 503 or a network timeout the outcome may be unknown. Check status or
+resubmit with the same key within the retention window. Never retry with a fresh
+key until an operator has verified the original outcome.
 
 ## Storage
 

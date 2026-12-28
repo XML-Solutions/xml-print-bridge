@@ -1,7 +1,24 @@
 {
   "name": "xml-print-bridge",
-  "version": "0.5.0",
-  "description": "Local PDF print bridge by XML Solutions",
+  "version": "0.5.1",
+  "description": "Print PDF labels from a web app to a local printer, with pairing, a durable queue and no cloud",
+  "keywords": [
+    "label-printer",
+    "thermal-printer",
+    "silent-print",
+    "print-server",
+    "pdf",
+    "cups",
+    "windows",
+    "localhost"
+  ],
+  "homepage": "https://github.com/zSnowww/xml-print-bridge#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zSnowww/xml-print-bridge.git"
+  },
+  "bugs": "https://github.com/zSnowww/xml-print-bridge/issues",
+  "author": "XML Studio (https://xmls.app)",
   "license": "Apache-2.0",
   "type": "module",
   "engines": {
@@ -21,6 +38,7 @@
   "files": [
     "src/",
     "examples/",
+    "llms.txt",
     "CHANGELOG.md",
     "SECURITY.md",
     "docs/",

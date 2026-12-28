@@ -1,6 +1,6 @@
 # Contributing
 
-Use synthetic fixtures. Never include real PDFs, brand assets, printer
+Use synthetic fixtures. Never include real PDFs, third-party brand assets, printer
 configuration, credentials or application-specific templates in patches.
 Hardware integration must remain opt-in. All automated tests must work
 without access to a physical printer or external service.

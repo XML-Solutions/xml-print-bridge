@@ -12,7 +12,7 @@ namespace XmlPrintBridge
     static class Theme
     {
         public static readonly Color Base = Color.FromArgb(0x0A, 0x0B, 0x0D), Surface = Color.FromArgb(0x12, 0x14, 0x18),
-            Raised = Color.FromArgb(0x1D, 0x21, 0x28), Line = Color.FromArgb(0x2B, 0x31, 0x3B), Emerald = Color.FromArgb(0, 0xE5, 0x99),
+            Raised = Color.FromArgb(0x1D, 0x21, 0x28), Line = Color.FromArgb(0x2B, 0x31, 0x3B), Edge = Color.FromArgb(0x64, 0x74, 0x8B), Emerald = Color.FromArgb(0, 0xE5, 0x99),
             EmeraldHover = Color.FromArgb(0x2E, 0xFF, 0xB5), Snow = Color.FromArgb(0xF8, 0xFA, 0xFC), Slate = Color.FromArgb(0xCB, 0xD5, 0xE1),
             Muted = Color.FromArgb(0x94, 0xA3, 0xB8), Warning = Color.FromArgb(0xFB, 0xBF, 0x24), Danger = Color.FromArgb(0xF8, 0x71, 0x71);
         public static Font Text { get; private set; }
@@ -98,7 +98,7 @@ namespace XmlPrintBridge
     sealed class FlatButton : Button
     {
         readonly bool primary;
-        bool hover, down;
+        bool hover, down, byMouse;
 
         public FlatButton(string text, bool primary = false)
         {
@@ -116,7 +116,8 @@ namespace XmlPrintBridge
             new Size(TextRenderer.MeasureText(Text, Font).Width + Theme.Px(this, 24), Theme.Px(this, 34));
         protected override void OnMouseEnter(EventArgs e) { hover = true; base.OnMouseEnter(e); Invalidate(); }
         protected override void OnMouseLeave(EventArgs e) { hover = down = false; base.OnMouseLeave(e); Invalidate(); }
-        protected override void OnMouseDown(MouseEventArgs e) { down = true; base.OnMouseDown(e); Invalidate(); }
+        protected override void OnMouseDown(MouseEventArgs e) { down = byMouse = true; base.OnMouseDown(e); Invalidate(); }
+        protected override void OnLostFocus(EventArgs e) { byMouse = false; base.OnLostFocus(e); Invalidate(); }
         protected override void OnMouseUp(MouseEventArgs e) { down = false; base.OnMouseUp(e); Invalidate(); }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -124,8 +125,8 @@ namespace XmlPrintBridge
             e.Graphics.Clear(Parent.BackColor);
             var fill = !Enabled ? Theme.Surface : primary ? (hover && !down ? Theme.EmeraldHover : Theme.Emerald)
                 : down ? Theme.Line : hover ? Theme.Line : Theme.Raised;
-            var line = Focused && ShowFocusCues ? (primary ? Theme.Snow : Theme.Emerald) : !Enabled || !primary ? Theme.Line : fill;
-            Theme.Box(e.Graphics, ClientRectangle, fill, line, Theme.Px(this, 6), Focused && ShowFocusCues ? 2 : 1);
+            var line = Focused && !byMouse ? (primary ? Theme.Snow : Theme.Emerald) : !Enabled || !primary ? Theme.Line : fill;
+            Theme.Box(e.Graphics, ClientRectangle, fill, line, Theme.Px(this, 6), Focused && !byMouse ? 2 : 1);
             TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle,
                 !Enabled ? Color.FromArgb(0x64, 0x74, 0x8B) : primary ? Theme.Base : Theme.Snow,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
@@ -134,6 +135,12 @@ namespace XmlPrintBridge
 
     sealed class Toggle : CheckBox
     {
+        // The focus ring is for the keyboard. A click does not need it.
+        bool byMouse;
+
+        protected override void OnMouseDown(MouseEventArgs e) { byMouse = true; base.OnMouseDown(e); }
+        protected override void OnLostFocus(EventArgs e) { byMouse = false; base.OnLostFocus(e); Invalidate(); }
+
         public Toggle(string text)
         {
             Text = text;
@@ -151,7 +158,7 @@ namespace XmlPrintBridge
         {
             e.Graphics.Clear(Parent.BackColor);
             int w = Theme.Px(this, 34), h = Theme.Px(this, 18), y = (Height - h) / 2;
-            var focus = Focused && ShowFocusCues;
+            var focus = Focused && !byMouse;
             Theme.Box(e.Graphics, new Rectangle(0, y, w, h), Checked ? Theme.Emerald : Theme.Raised,
                 focus ? Theme.Snow : Checked ? Theme.Emerald : Color.FromArgb(0x64, 0x74, 0x8B), h, focus ? 2 : 1);
             var knob = h - Theme.Px(this, 6);
@@ -166,12 +173,12 @@ namespace XmlPrintBridge
     /// <summary>Borderless text box inside a rounded field.</summary>
     sealed class Field : Panel
     {
-        public readonly TextBox Input = new TextBox { BorderStyle = BorderStyle.None, BackColor = Theme.Base, ForeColor = Theme.Snow };
+        public readonly TextBox Input = new TextBox { BorderStyle = BorderStyle.None, BackColor = Theme.Raised, ForeColor = Theme.Snow };
 
         public Field(bool mono = false)
         {
             Input.Font = mono ? Theme.Mono : Theme.Text;
-            BackColor = Theme.Surface;
+            BackColor = Theme.Base;
             Height = 34;
             Dock = DockStyle.Top;
             Margin = new Padding(0, 0, 8, 0);
@@ -187,11 +194,14 @@ namespace XmlPrintBridge
         {
             base.OnLayout(e);
             var side = Theme.Px(this, 10);
-            Input.SetBounds(side, (Height - Input.Height) / 2, Width - side * 2, Input.Height);
+            // The automatic height of a borderless box is too short for these typefaces.
+            Input.AutoSize = false;
+            var tall = Math.Min(Height - Theme.Px(this, 4), TextRenderer.MeasureText("Ág", Input.Font).Height + Theme.Px(this, 4));
+            Input.SetBounds(side, (Height - tall) / 2, Width - side * 2, tall);
         }
 
         protected override void OnPaint(PaintEventArgs e) =>
-            Theme.Box(e.Graphics, ClientRectangle, Theme.Base, Input.Focused ? Theme.Emerald : Theme.Line, Theme.Px(this, 6));
+            Theme.Box(e.Graphics, ClientRectangle, Theme.Raised, Input.Focused ? Theme.Emerald : Theme.Edge, Theme.Px(this, 6));
     }
 
     sealed class Picker : ComboBox
@@ -204,7 +214,7 @@ namespace XmlPrintBridge
             ItemHeight = Theme.Px(this, 28);
             Dock = DockStyle.Top;
             Font = Theme.Text;
-            BackColor = Theme.Base;
+            BackColor = Theme.Raised;
             ForeColor = Theme.Snow;
             Margin = new Padding(0, 0, 8, 0);
             Cursor = Cursors.Hand;
@@ -218,7 +228,7 @@ namespace XmlPrintBridge
         protected override void OnPaint(PaintEventArgs e)
         {
             e.Graphics.Clear(Parent.BackColor);
-            Theme.Box(e.Graphics, ClientRectangle, Theme.Base, Focused ? Theme.Emerald : Theme.Line, Theme.Px(this, 6));
+            Theme.Box(e.Graphics, ClientRectangle, Theme.Raised, Focused ? Theme.Emerald : Theme.Edge, Theme.Px(this, 6));
             var arrow = Theme.Px(this, 28);
             TextRenderer.DrawText(e.Graphics, SelectedItem == null ? "Elige una impresora" : (string)SelectedItem, Font,
                 new Rectangle(Theme.Px(this, 8), 0, Width - arrow - Theme.Px(this, 8), Height), SelectedItem == null ? Theme.Muted : Theme.Snow,
@@ -241,21 +251,27 @@ namespace XmlPrintBridge
         }
     }
 
-    sealed class Card : TableLayoutPanel
+    /// <summary>Groups controls with space and a heading. It draws no box.</summary>
+    sealed class Section : TableLayoutPanel
     {
-        public Card()
+        readonly bool line;
+
+        public Section(int columns, bool line = false)
         {
-            BackColor = Theme.Surface;
+            this.line = line;
+            ColumnCount = columns;
+            ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            for (var i = 1; i < columns; i++) ColumnStyles.Add(new ColumnStyle());
+            BackColor = Theme.Base;
             Dock = DockStyle.Fill;
-            Padding = new Padding(16, 14, 16, 14);
             DoubleBuffered = true;
             ResizeRedraw = true;
         }
 
-        protected override void OnPaintBackground(PaintEventArgs e)
+        protected override void OnPaint(PaintEventArgs e)
         {
-            e.Graphics.Clear(Parent.BackColor);
-            Theme.Box(e.Graphics, ClientRectangle, Theme.Surface, Theme.Line, Theme.Px(this, 10));
+            base.OnPaint(e);
+            if (line) using (var pen = new Pen(Theme.Line)) e.Graphics.DrawLine(pen, 0, 0, Width, 0);
         }
     }
 
@@ -271,7 +287,7 @@ namespace XmlPrintBridge
             BorderStyle = BorderStyle.None;
             HeaderStyle = ColumnHeaderStyle.Nonclickable;
             Dock = DockStyle.Fill;
-            BackColor = Theme.Surface;
+            BackColor = Theme.Base;
             ForeColor = Theme.Snow;
             Font = Theme.Text;
             DoubleBuffered = true;
@@ -291,7 +307,7 @@ namespace XmlPrintBridge
 
         protected override void OnDrawColumnHeader(DrawListViewColumnHeaderEventArgs e)
         {
-            using (var brush = new SolidBrush(Theme.Surface)) e.Graphics.FillRectangle(brush, e.Bounds);
+            using (var brush = new SolidBrush(Theme.Base)) e.Graphics.FillRectangle(brush, e.Bounds);
             using (var pen = new Pen(Theme.Line)) e.Graphics.DrawLine(pen, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
             Draw(e.Graphics, e.Header.Text, Theme.Text, e.Bounds, Theme.Muted);
         }
@@ -300,7 +316,7 @@ namespace XmlPrintBridge
 
         protected override void OnDrawSubItem(DrawListViewSubItemEventArgs e)
         {
-            using (var brush = new SolidBrush(e.Item.Selected ? Theme.Line : Theme.Surface)) e.Graphics.FillRectangle(brush, e.Bounds);
+            using (var brush = new SolidBrush(e.Item.Selected ? Theme.Line : Theme.Base)) e.Graphics.FillRectangle(brush, e.Bounds);
             Draw(e.Graphics, e.SubItem.Text, e.ColumnIndex == 0 ? Theme.Mono : Theme.Text, e.Bounds, e.ColumnIndex == 3 ? e.SubItem.ForeColor : Theme.Slate);
         }
 
@@ -339,11 +355,11 @@ namespace XmlPrintBridge
             {
                 Text = "XML Print Bridge", FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false,
                 ShowInTaskbar = false, StartPosition = FormStartPosition.CenterParent, BackColor = Theme.Surface, ForeColor = Theme.Snow,
-                Font = Theme.Text, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(20)
+                Font = Theme.Text, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink
             })
             {
                 Theme.DarkFrame(form);
-                var stack = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, BackColor = Theme.Surface };
+                var stack = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, BackColor = Theme.Surface, Padding = new Padding(Theme.Px(form, 20)) };
                 stack.Controls.Add(new Label { Text = text, AutoSize = true, MaximumSize = new Size(Theme.Px(form, 400), 0), Margin = new Padding(0, 0, 0, 18) });
                 var bar = new FlowLayoutPanel { AutoSize = true, Anchor = AnchorStyles.Right, Margin = Padding.Empty, BackColor = Theme.Surface };
                 var close = new FlatButton(action == null ? "Entendido" : "Volver", action == null) { DialogResult = DialogResult.Cancel };

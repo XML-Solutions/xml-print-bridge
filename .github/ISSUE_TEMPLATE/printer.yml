@@ -1,0 +1,16 @@
+name: Printer report
+description: Tell others that a printer works, or what it needed
+labels: [printer]
+body:
+  - type: input
+    id: printer
+    attributes: { label: Printer model and resolution }
+    validations: { required: true }
+  - type: input
+    id: system
+    attributes: { label: Operating system, driver version and bridge version }
+    validations: { required: true }
+  - type: textarea
+    id: result
+    attributes: { label: Label size, orientation settings and result, description: Say whether the ruler measured 80 mm and the barcode was readable. }
+    validations: { required: true }

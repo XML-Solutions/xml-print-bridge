@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-28
+
+### Added
+
+- Integration guide with strict rules for AI coding assistants, `llms.txt`, and separate configuration and Windows guides.
+- Tests that keep settings, error codes and links in the documentation in step with the code.
+
+### Changed
+
+- The Windows application groups its controls with space instead of boxes and shows a larger label.
+- Keyboard focus is always visible in the Windows application.
+
+### Fixed
+
+- The Windows application no longer reports a missing paper size before a printer is chosen.
+- The web address and pairing code are no longer cut off in their fields.
+
 ## [0.5.0] - 2026-12-28
 
 ### Added
