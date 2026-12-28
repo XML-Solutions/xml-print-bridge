@@ -1,3 +1,4 @@
+import { connect } from 'node:net'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
@@ -35,4 +36,27 @@ test('local authenticated job, invalid input and ambiguous submission', async t 
   const failed = await job({ ...headers, 'x-print-copies': '3' })
   assert.equal(failed.status, 502)
   assert.deepEqual(await failed.json(), { ok: false, code: 'submission_unconfirmed' })
+})
+
+test('a client still uploading receives the reason of the rejection', async t => {
+  const token = 'x'.repeat(32)
+  const server = createBridge({ token, mode: 'capture', submit() {} })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => new Promise(resolve => server.close(resolve)))
+  const size = 3 * 1024 * 1024
+  const socket = connect({ port: server.address().port, host: '127.0.0.1', allowHalfOpen: true })
+  let answer = ''
+  socket.on('data', data => { answer += data })
+  const closed = new Promise((resolve, reject) => socket.once('close', resolve).once('error', reject))
+  socket.write(`POST /v1/jobs HTTP/1.1\r\nHost: 127.0.0.1:${server.address().port}\r\nAuthorization: Bearer ${token}\r\n` +
+    `Content-Type: application/pdf\r\nContent-Length: ${size}\r\n\r\n`)
+  for (let i = 0; i < 6; i++) {
+    await new Promise(resolve => setTimeout(resolve, 20))
+    socket.write(Buffer.alloc(size / 6))
+  }
+  socket.end()
+  await closed
+  assert.match(answer, /^HTTP\/1\.1 413 /)
+  assert.match(answer, /pdf_too_large/)
 })

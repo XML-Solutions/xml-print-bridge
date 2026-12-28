@@ -74,7 +74,7 @@ accepts one origin at a time.
 ## Step 3: Add the client
 
 ```sh
-npm install github:zSnowww/xml-print-bridge
+npm install github:XML-Solutions/xml-print-bridge
 ```
 
 Import it from `xml-print-bridge/client`. It has types. Without npm, copy

@@ -3,6 +3,7 @@ import { matches } from './pairing.mjs'
 import { openQueue } from './queue.mjs'
 
 const MAX_BYTES = 2 * 1024 * 1024
+const MAX_DISCARDED = 32 * 1024 * 1024
 const jobRoute = /^\/v1\/jobs\/([a-f0-9-]{36})$/
 const queueRoute = /^\/v1\/queue(?:\/([a-f0-9-]{36})(\/pdf)?)?$/
 
@@ -26,7 +27,19 @@ export function createBridge({ token, submit, mode, pairing, file, target = mode
       })
       res.end(JSON.stringify(body))
     }
-    const fail = (status, code) => reply(status, { ok: false, code })
+    // Closing while the client still uploads resets the connection and hides the reason, so read the rest first.
+    async function fail(status, code) {
+      let discarded = 0
+      if (!req.complete && !req.destroyed && !req.readableEnded) {
+        await new Promise(resolve => {
+          req.once('end', resolve).once('close', resolve).on('data', chunk => {
+            discarded += chunk.length
+            if (discarded > MAX_DISCARDED) resolve()
+          })
+        })
+      }
+      reply(status, { ok: false, code })
+    }
     // The desktop operator sees and cancels the jobs of every origin. Other credentials stay in their namespace.
     function manage(id, document) {
       const { method } = req

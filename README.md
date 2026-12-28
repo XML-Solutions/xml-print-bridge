@@ -1,7 +1,7 @@
 <h1><img src="windows/assets/icon.svg" width="40" alt="" align="center"> XML Print Bridge</h1>
 
-[![CI](https://fluxstats.xmls.app/api/badges/github/ci?owner=zSnowww&repo=xml-print-bridge&workflow=ci.yml&theme=xml-studio&style=outline)](https://github.com/zSnowww/xml-print-bridge/actions/workflows/ci.yml)
-[![Release](https://fluxstats.xmls.app/api/badges/github/release?owner=zSnowww&repo=xml-print-bridge&theme=xml-studio&style=outline)](https://github.com/zSnowww/xml-print-bridge/releases)
+[![CI](https://fluxstats.xmls.app/api/badges/github/ci?owner=XML-Solutions&repo=xml-print-bridge&workflow=ci.yml&theme=xml-studio&style=outline)](https://github.com/XML-Solutions/xml-print-bridge/actions/workflows/ci.yml)
+[![Release](https://fluxstats.xmls.app/api/badges/github/release?owner=XML-Solutions&repo=xml-print-bridge&theme=xml-studio&style=outline)](https://github.com/XML-Solutions/xml-print-bridge/releases)
 [![License](https://fluxstats.xmls.app/api/badges/static?label=LICENSE&value=Apache-2.0&theme=xml-studio&style=outline)](LICENSE)
 
 Print labels from your web app to the printer on the desk, without the browser's
@@ -35,7 +35,7 @@ flowchart LR
 ## Get started
 
 **Windows:** download the installer from
-[Releases](https://github.com/zSnowww/xml-print-bridge/releases/latest), choose a
+[Releases](https://github.com/XML-Solutions/xml-print-bridge/releases/latest), choose a
 printer and print the test label. It is in English and Spanish. See the [Windows guide](docs/windows.md).
 
 **Linux, macOS or from source:** with Node.js 22.13 or newer, follow
@@ -45,7 +45,7 @@ you can try everything without a printer.
 ## Use it in your web app
 
 ```sh
-npm install github:zSnowww/xml-print-bridge
+npm install github:XML-Solutions/xml-print-bridge
 ```
 
 ```js
@@ -71,7 +71,7 @@ Open your project in Claude Code, Codex, Cursor or a similar assistant and paste
 Add label printing to this project with XML Print Bridge.
 
 Before writing code, read this guide completely and follow its rules:
-https://raw.githubusercontent.com/zSnowww/xml-print-bridge/main/docs/integrate-with-ai.md
+https://raw.githubusercontent.com/XML-Solutions/xml-print-bridge/main/docs/integrate-with-ai.md
 
 If you cannot open it, stop and ask me to paste it. Do not guess the API.
 Inspect this repository first, ask me only what you cannot find out, and show me
@@ -92,7 +92,7 @@ rules, the label format, each status and error, and the final checks.
 | Linux with CUPS | Automated tests with a simulated spooler |
 
 It is a 0.x release. If you try a real printer, a
-[printer report](https://github.com/zSnowww/xml-print-bridge/issues/new?template=printer.yml)
+[printer report](https://github.com/XML-Solutions/xml-print-bridge/issues/new?template=printer.yml)
 helps others.
 
 Current limits:

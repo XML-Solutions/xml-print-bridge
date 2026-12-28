@@ -12,12 +12,12 @@
     "windows",
     "localhost"
   ],
-  "homepage": "https://github.com/zSnowww/xml-print-bridge#readme",
+  "homepage": "https://github.com/XML-Solutions/xml-print-bridge#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/zSnowww/xml-print-bridge.git"
+    "url": "git+https://github.com/XML-Solutions/xml-print-bridge.git"
   },
-  "bugs": "https://github.com/zSnowww/xml-print-bridge/issues",
+  "bugs": "https://github.com/XML-Solutions/xml-print-bridge/issues",
   "author": "XML Studio (https://xmls.app)",
   "license": "Apache-2.0",
   "type": "module",

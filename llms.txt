@@ -4,8 +4,8 @@
 
 To add printing to an application, follow the integration guide. It contains mandatory rules.
 
-- [Integration guide for AI assistants](https://raw.githubusercontent.com/zSnowww/xml-print-bridge/main/docs/integrate-with-ai.md): steps, rules, client API, statuses and errors
-- [HTTP API](https://raw.githubusercontent.com/zSnowww/xml-print-bridge/main/docs/api.md): endpoints, queue, storage and recovery
-- [Configuration](https://raw.githubusercontent.com/zSnowww/xml-print-bridge/main/docs/configuration.md): run from source and environment variables
-- [Windows application](https://raw.githubusercontent.com/zSnowww/xml-print-bridge/main/docs/windows.md): installer and controls
-- [Security model](https://raw.githubusercontent.com/zSnowww/xml-print-bridge/main/SECURITY.md)
+- [Integration guide for AI assistants](https://raw.githubusercontent.com/XML-Solutions/xml-print-bridge/main/docs/integrate-with-ai.md): steps, rules, client API, statuses and errors
+- [HTTP API](https://raw.githubusercontent.com/XML-Solutions/xml-print-bridge/main/docs/api.md): endpoints, queue, storage and recovery
+- [Configuration](https://raw.githubusercontent.com/XML-Solutions/xml-print-bridge/main/docs/configuration.md): run from source and environment variables
+- [Windows application](https://raw.githubusercontent.com/XML-Solutions/xml-print-bridge/main/docs/windows.md): installer and controls
+- [Security model](https://raw.githubusercontent.com/XML-Solutions/xml-print-bridge/main/SECURITY.md)

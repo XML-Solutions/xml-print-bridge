@@ -17,6 +17,7 @@
 
 ### Fixed
 
+- A rejected upload, such as a PDF over 2 MiB, always returns its error code instead of sometimes resetting the connection.
 - The Windows application no longer reports a missing paper size before a printer is chosen.
 - The web address and pairing code are no longer cut off in their fields.
 
