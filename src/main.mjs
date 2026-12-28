@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createBridge } from './server.mjs'
 import { createPairing } from './pairing.mjs'
+import { manage } from './managed.mjs'
 import { captureAdapter, cupsAdapter, windowsAdapter } from './adapters.mjs'
 
 const env = process.env
@@ -43,7 +44,10 @@ function destination() {
 
 const args = process.argv.slice(2)
 let pairing
-if (args.length) {
+const managed = args.length === 1 && args[0] === '--managed' ? manage() : undefined
+if (managed) {
+  if (env.XML_PRINT_ORIGIN) pairing = createPairing(env.XML_PRINT_ORIGIN, managed.code)
+} else if (args.length) {
   if (args.length !== 2 || args[0] !== '--pair' || !process.stderr.isTTY || !process.stdin.isTTY) {
     throw new Error('Run --pair https://your-app.example in an interactive terminal.')
   }
@@ -57,7 +61,9 @@ mkdirSync(state, { recursive: true, mode: 0o700 })
 checkDirectory(state)
 const server = createBridge({ token: env.XML_PRINT_TOKEN, mode, pairing,
   file: join(state, 'queue.sqlite'), ...adapter })
+managed?.attach(server, pairing)
 server.listen(port, '127.0.0.1', () => {
+  if (managed) return managed.ready(port, mode)
   console.log('XML Print Bridge: http://127.0.0.1:' + port + ' (' + mode + ')')
   if (pairing) {
     console.error('Press Enter to revoke the current session and issue a fresh code. Ctrl+C stops the bridge.')

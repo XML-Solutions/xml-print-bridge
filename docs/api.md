@@ -25,6 +25,7 @@ Use the returned ID for GET or DELETE with the same authorization header.
 | GET | /health | Service name and mode. Does not check the printer. |
 | POST | /v1/pair | Web only. X-Pairing-Code grants a bearer token and expiry in epoch milliseconds. |
 | POST | /v1/jobs | HTTP 202 with id and status. Web requests always return asynchronously. |
+| GET | /v1/jobs | Local token only. The 20 most recent jobs of every origin. |
 | GET | /v1/jobs/{id} | Status, copies, created and updated in epoch milliseconds. |
 | DELETE | /v1/jobs/{id} | Cancel only while queued. Returns the updated receipt. |
 
@@ -43,6 +44,14 @@ A typical first asynchronous response looks like this:
 ```json
 {"ok":true,"id":"00000000-0000-4000-8000-000000000001","status":"queued","copies":1,"created":1797900000000,"updated":1797900000000}
 ```
+
+## Supervised mode
+
+`xml-print-bridge --managed` reads commands from stdin, one per line: `pair`
+issues a code for `XML_PRINT_ORIGIN` and `quit` finishes the job in progress and
+exits. Closing stdin also stops the bridge. It writes JSON lines to stdout with
+an `event` of `ready`, `code`, `pairing_disabled` or `error`. Pairing codes appear
+in that stream, so do not log it.
 
 ## Failure handling
 

@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
+### Added
+
+- Windows installer for one user, without administrator rights, that bundles Node.js and SumatraPDF.
+- Tray application in Spanish: printer selection, test label, recent jobs, pairing code, pause, log and start with Windows.
+- `--managed` mode for a supervising desktop process, and a local-only list of recent jobs at `GET /v1/jobs`.
+
+Not yet validated on a physical printer.
+
 ## [0.2.0] - 2026-12-22
 
 ### Added

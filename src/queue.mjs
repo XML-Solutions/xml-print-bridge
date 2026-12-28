@@ -26,7 +26,8 @@ export function openQueue({ file = ':memory:', target, mode, submit, capacity = 
       CREATE INDEX IF NOT EXISTS by_age ON jobs(updated);
     `)
     if (db.prepare(`SELECT 1 FROM jobs WHERE ${pending} AND target != ? LIMIT 1`).get(target)) {
-      throw new Error('Pending jobs belong to a different destination. Restore the original configuration.')
+      throw Object.assign(new Error('Pending jobs belong to a different destination. Restore the original configuration.'),
+        { code: 'destination_pending' })
     }
     db.prepare("UPDATE jobs SET status='unconfirmed',pdf=NULL,updated=? WHERE status='submitting'").run(Date.now())
     db.exec('COMMIT')
@@ -39,6 +40,7 @@ export function openQueue({ file = ':memory:', target, mode, submit, capacity = 
   let worker
   const waiters = new Map()
   const read = db.prepare(`SELECT ${fields} FROM jobs WHERE owner=? AND id=?`)
+  const latest = db.prepare(`SELECT ${fields}, owner FROM jobs ORDER BY seq DESC LIMIT 20`)
   const next = db.prepare("SELECT id,pdf,copies FROM jobs WHERE status='queued' ORDER BY seq LIMIT 1")
   const claim = db.prepare("UPDATE jobs SET status='submitting',updated=? WHERE id=?")
   const finish = db.prepare('UPDATE jobs SET status=?,pdf=NULL,updated=? WHERE id=?')
@@ -82,6 +84,7 @@ export function openQueue({ file = ':memory:', target, mode, submit, capacity = 
   return {
     get healthy() { return !stopped },
     get(owner, id) { return read.get(owner, id) },
+    recent() { return latest.all() },
     enqueue({ owner, key = null, pdf, copies }) {
       const now = Date.now()
       prune.run(now - day)

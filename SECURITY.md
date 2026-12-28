@@ -32,4 +32,9 @@ programs impersonating it. Check the terminal before pairing.
   Use opaque request keys without personal data. Inspect temporary folders
   after abnormal termination and manage capture retention separately.
 - Configure an absolute path to a trusted local SumatraPDF installation.
-  The bridge does not download, install or redistribute third-party programs.
+  The npm package does not download, install or redistribute third-party
+  programs. The Windows installer bundles unmodified Node.js and SumatraPDF
+  (GPLv3) builds pinned by SHA-256 in `windows/checksums.sh`. Rebuild it to
+  ship their security updates.
+- The tray application creates a new local token on every start and passes it
+  only through the environment of the bridge process. It is never stored.

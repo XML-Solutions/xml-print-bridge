@@ -1,0 +1,5 @@
+# SHA-256 of every third-party download. Update together with the versions in build.sh.
+NODE_SHA=d2547f11d5f9b9d227c73ae32ce7c47ea9acfdf1fe77421268909c5e0c37de1e
+SUMATRA_SHA=98b33a518d42986856d225064b0cd2d3643ecf78cbf84ab873d26cc51877a544
+COPYING_SHA=3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986
+INNO_SHA=8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0

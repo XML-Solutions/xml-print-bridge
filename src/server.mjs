@@ -53,6 +53,9 @@ export function createBridge({ token, submit, mode, pairing, file, target = mode
         return fail(401, 'unauthorized')
       }
       const owner = origin ?? 'local'
+      if (!web && req.method === 'GET' && req.url === '/v1/jobs') {
+        return reply(200, { ok: true, jobs: queue.recent() })
+      }
       const id = jobRoute.exec(req.url)?.[1]
       if (id && ['GET', 'DELETE'].includes(req.method)) {
         if (!queue.get(owner, id)) return fail(404, 'not_found')
