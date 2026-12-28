@@ -35,7 +35,7 @@ function destination() {
   }
   if (mode === 'windows') {
     if (process.platform !== 'win32') throw new Error('Windows mode requires Windows.')
-    const submit = windowsAdapter(printer, env.XML_PRINT_SUMATRA)
+    const submit = windowsAdapter(printer, env.XML_PRINT_SUMATRA, { rotate: env.XML_PRINT_ROTATE === '1' })
     accessSync(env.XML_PRINT_SUMATRA, constants.X_OK)
     return { submit, target: JSON.stringify([mode, printer]) }
   }

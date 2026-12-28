@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-28
+
+### Fixed
+
+- Windows labels no longer print sideways and cut in half when the driver uses wide paper in portrait.
+
+### Added
+
+- `XML_PRINT_ROTATE=1` and the **Girar 90°** option restore the 90 degree turn for drivers that need it.
+
 ## [0.3.1] - 2026-12-28
 
 ### Added

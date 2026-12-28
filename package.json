@@ -1,6 +1,6 @@
 {
   "name": "xml-print-bridge",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Local PDF print bridge by XML Solutions",
   "license": "Apache-2.0",
   "type": "module",

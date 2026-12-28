@@ -13,6 +13,7 @@ namespace XmlPrintBridge
 
         public string Printer { get; set; } = "";
         public bool CaptureOnly { get; set; }
+        public bool Rotate { get; set; }
         public string Origin { get; set; } = "";
 
         public static string Folder => Path.Combine(

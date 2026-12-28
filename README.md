@@ -12,7 +12,7 @@ printer driver bundle or npm runtime dependencies. Apache-2.0.
 
 ## Windows installer
 
-`XML-Print-Bridge-Setup-0.3.1.exe` needs Windows 10 or 11 (64-bit) and the
+`XML-Print-Bridge-Setup-0.3.2.exe` needs Windows 10 or 11 (64-bit) and the
 printer driver. It includes Node.js and SumatraPDF, installs for the current
 user and leaves an icon next to the clock. Choose a printer, click **Guardar**
 and print the test label. The generic one has a ruler that must measure 80 mm
@@ -24,7 +24,7 @@ uninstalling. Build it on Linux with [`windows/build.sh`](windows/build.sh).
 ## Run from source
 
 Use Node.js 22.13+ with built-in SQLite. Run the following from a checkout.
-For a packaged installation use `npm install ./xml-print-bridge-0.3.1.tgz`
+For a packaged installation use `npm install ./xml-print-bridge-0.3.2.tgz`
 and replace `npm start --` with `npx --no-install xml-print-bridge`.
 
 ## First capture on Linux or macOS
@@ -96,7 +96,7 @@ orientation and scaling with a single synthetic label before printing batches.
 
 Install the printer and [SumatraPDF](https://www.sumatrapdfreader.org/free-pdf-reader)
 separately. Set the correct paper size in printer preferences. The helper
-uses [silent named printing](https://www.sumatrapdfreader.org/docs/Command-line-arguments)
+keeps the PDF orientation unless `XML_PRINT_ROTATE=1`. It uses [silent named printing](https://www.sumatrapdfreader.org/docs/Command-line-arguments)
 with actual size and an explicit copy count. No default-printer fallback.
 
 ```powershell

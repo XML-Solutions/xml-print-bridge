@@ -39,11 +39,13 @@ export function cupsAdapter(printer, media = 'w283h142', orientation = '4') {
     '-o', 'orientation-requested=' + orientation])
 }
 
-export function windowsAdapter(printer, binary, run) {
+// SumatraPDF turns wide pages 90 degrees when the driver is in portrait. Label drivers already use
+// wide paper in portrait, so that turn prints half of the label sideways.
+export function windowsAdapter(printer, binary, { rotate = false, run } = {}) {
   if (!printer?.trim() || /^\s*-|[\r\n"\0]/.test(printer)) throw new Error('Invalid Windows printer name.')
   if (!binary || !/^[a-z]:[\\/]/i.test(binary) || win32.basename(binary).toLowerCase() !== 'sumatrapdf.exe') {
     throw new Error('Set XML_PRINT_SUMATRA to the absolute local path to SumatraPDF.exe.')
   }
   return spool(binary, copies => ['-silent', '-print-to', printer, '-print-settings',
-    'noscale,' + copies + 'x'], run)
+    'noscale,' + (rotate ? '' : 'disable-auto-rotation,') + copies + 'x'], run)
 }

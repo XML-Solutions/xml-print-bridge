@@ -20,6 +20,7 @@ namespace XmlPrintBridge
         readonly Button code = Action("Mostrar código");
         readonly TextBox codeText = new TextBox { ReadOnly = true, Dock = DockStyle.Fill, Font = new Font("Consolas", 12f) };
         readonly ListView jobs = new ListView { View = View.Details, FullRowSelect = true, Dock = DockStyle.Fill, HeaderStyle = ColumnHeaderStyle.Nonclickable };
+        readonly CheckBox rotate = new CheckBox { Text = "Girar 90°", AutoSize = true, Anchor = AnchorStyles.Left };
         readonly CheckBox startup = new CheckBox { Text = "Iniciar con Windows", AutoSize = true };
         readonly Timer clock = new Timer { Interval = 2000 };
         DateTime codeEnds;
@@ -50,7 +51,7 @@ namespace XmlPrintBridge
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             grid.ColumnStyles.Add(new ColumnStyle());
             Row(grid, status, 3);
-            Row(grid, Caption("Impresora"), 1, printers);
+            Row(grid, Caption("Impresora"), 1, printers, rotate);
             Row(grid, Caption("Dirección web"), 1, origin, save);
             var actions = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0, 6, 0, 12) };
             actions.Controls.AddRange(new Control[] { test, other });
@@ -125,6 +126,7 @@ namespace XmlPrintBridge
                 if (settings.Printer.Length > 0 && !printers.Items.Contains(settings.Printer)) printers.Items.Add(settings.Printer);
                 printers.Items.Add(CaptureChoice);
                 printers.SelectedItem = settings.CaptureOnly ? CaptureChoice : settings.Printer;
+                rotate.Checked = settings.Rotate;
                 origin.Text = settings.Origin;
                 startup.Checked = Settings.StartsWithWindows;
             }
@@ -150,6 +152,7 @@ namespace XmlPrintBridge
                 await bridge.Stop();
                 settings.CaptureOnly = choice == CaptureChoice;
                 settings.Printer = settings.CaptureOnly ? "" : choice;
+                settings.Rotate = rotate.Checked;
                 settings.Origin = origin.Text = address;
                 settings.Save();
                 if (!shutting) bridge.Start(settings);

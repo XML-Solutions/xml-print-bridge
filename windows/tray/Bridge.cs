@@ -76,6 +76,7 @@ namespace XmlPrintBridge
             env["XML_PRINT_CAPTURE_DIR"] = Settings.CaptureFolder;
             env["XML_PRINT_SUMATRA"] = Path.Combine(root, "sumatra", "SumatraPDF.exe");
             env["XML_PRINT_PRINTER"] = settings.Printer;
+            if (settings.Rotate) env["XML_PRINT_ROTATE"] = "1";
             if (settings.Origin.Length > 0) env["XML_PRINT_ORIGIN"] = settings.Origin;
 
             var child = new Process { StartInfo = start, EnableRaisingEvents = true };
