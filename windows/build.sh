@@ -38,8 +38,8 @@ if [ -n "${XML_PRINT_TEST_LABEL:-}" ]; then
 else
   node "$here/make-test-label.mjs" "$app/etiqueta-prueba.pdf"
 fi
-for size in 256 64 48 32 24 16; do rsvg-convert -w $size -h $size "$here/assets/icon.svg" -o "$work/icon-$size.png"; done
-magick "$work"/icon-{256,64,48,32,24,16}.png "$stage/icon.ico"
+for size in 256 64 48 40 32 24 20 16; do rsvg-convert -w $size -h $size "$here/assets/icon.svg" -o "$work/icon-$size.png"; done
+magick "$work"/icon-{256,64,48,40,32,24,20,16}.png "$stage/icon.ico"
 rsvg-convert -h 78 "$here/assets/logo.svg" -o "$stage/logo.png"
 mkdir "$app/fonts"; cp "$here"/assets/fonts/*.ttf "$app/fonts/"; cp "$here"/assets/fonts/*-OFL.txt "$app/licenses/"
 "${DOTNET:-dotnet}" build "$here/tray" -c Release -v quiet --nologo -p:Version="$version" -p:IconFile="$stage/icon.ico" -p:LogoFile="$stage/logo.png" \

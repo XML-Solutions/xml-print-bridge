@@ -12,6 +12,7 @@
 
 ### Changed
 
+- The taskbar shows the XML Studio icon without the status dot, at its native size.
 - Several tabs of a remembered browser can have a session at the same time.
 
 ## [0.5.1] - 2026-12-28
