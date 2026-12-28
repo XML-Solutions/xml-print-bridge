@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-28
+
+### Added
+
+- `XML_PRINT_TEST_LABEL` builds the Windows installer with a consumer's own test label, kept outside this repository.
+
 ## [0.3.0] - 2026-12-28
 
 ### Added

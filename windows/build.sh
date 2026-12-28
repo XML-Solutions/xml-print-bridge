@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Builds the Windows installer on Linux. Needs a .NET SDK 8+, Wine, ImageMagick, unzip and Node.
+# Set XML_PRINT_TEST_LABEL to a PDF outside this repository to replace the generic test label.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); repo=$(dirname "$here")
 cache=${XML_PRINT_BUILD_CACHE:-$HOME/.cache/xml-print-bridge-build}
@@ -27,7 +28,12 @@ cp "$repo/LICENSE" "$app/licenses/xml-print-bridge.txt"
 printf 'SumatraPDF %s se incluye sin modificar bajo GPLv3.\r\nCódigo fuente: https://github.com/sumatrapdfreader/sumatrapdf/tree/%srel\r\n' \
   "$SUMATRA" "$SUMATRA" > "$app/licenses/sumatrapdf-fuente.txt"
 cp -r "$repo/src" "$repo/package.json" "$app/bridge/"
-node "$here/make-test-label.mjs" "$app/etiqueta-prueba.pdf"
+if [ -n "${XML_PRINT_TEST_LABEL:-}" ]; then
+  [ "$(head -c 5 "$XML_PRINT_TEST_LABEL")" = "%PDF-" ] || { echo "XML_PRINT_TEST_LABEL is not a PDF" >&2; exit 1; }
+  install -m 644 "$XML_PRINT_TEST_LABEL" "$app/etiqueta-prueba.pdf"
+else
+  node "$here/make-test-label.mjs" "$app/etiqueta-prueba.pdf"
+fi
 magick -background none "$here/assets/icon.svg" -resize 256x256 -define icon:auto-resize=256,64,48,32,24,16 "$stage/icon.ico"
 "${DOTNET:-dotnet}" build "$here/tray" -c Release -v quiet --nologo -p:Version="$version" -p:IconFile="$stage/icon.ico" \
   -p:BaseIntermediateOutputPath="$work/obj/" -p:OutputPath="$work/tray/"

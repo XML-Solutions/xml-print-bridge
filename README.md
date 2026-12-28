@@ -12,10 +12,11 @@ printer driver bundle or npm runtime dependencies. Apache-2.0.
 
 ## Windows installer
 
-`XML-Print-Bridge-Setup-0.3.0.exe` needs Windows 10 or 11 (64-bit) and the
+`XML-Print-Bridge-Setup-0.3.1.exe` needs Windows 10 or 11 (64-bit) and the
 printer driver. It includes Node.js and SumatraPDF, installs for the current
 user and leaves an icon next to the clock. Choose a printer, click **Guardar**
-and print the test label. The ruler must measure 80 mm on paper. The installer
+and print the test label. The generic one has a ruler that must measure 80 mm
+on paper. The installer
 is not code-signed, so Windows may ask for confirmation. Settings, queue, log
 and captured PDFs live in `%LOCALAPPDATA%\XML Print Bridge` and remain after
 uninstalling. Build it on Linux with [`windows/build.sh`](windows/build.sh).
@@ -23,7 +24,7 @@ uninstalling. Build it on Linux with [`windows/build.sh`](windows/build.sh).
 ## Run from source
 
 Use Node.js 22.13+ with built-in SQLite. Run the following from a checkout.
-For a packaged installation use `npm install ./xml-print-bridge-0.3.0.tgz`
+For a packaged installation use `npm install ./xml-print-bridge-0.3.1.tgz`
 and replace `npm start --` with `npx --no-install xml-print-bridge`.
 
 ## First capture on Linux or macOS
