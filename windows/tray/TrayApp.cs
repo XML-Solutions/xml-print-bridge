@@ -29,11 +29,12 @@ namespace XmlPrintBridge
             settings = Settings.Load(out var firstRun);
             if (firstRun) Settings.StartsWithWindows = true;
             bridge = new Bridge(ui);
-            using (var logo = Icon.ExtractAssociatedIcon(Application.ExecutablePath))
+            using (var stream = typeof(TrayApp).Assembly.GetManifestResourceStream("app.ico"))
+            using (var logo = new Icon(stream, 32, 32))
             {
-                running = Badge(logo, Color.FromArgb(5, 150, 105));
-                idle = Badge(logo, Color.FromArgb(113, 113, 122));
-                failed = Badge(logo, Color.FromArgb(220, 38, 38));
+                running = Badge(logo, Theme.Emerald);
+                idle = Badge(logo, Theme.Warning);
+                failed = Badge(logo, Theme.Danger);
             }
             form = new StatusForm(settings, bridge, running);
             form.Test += PrintTest;
@@ -50,6 +51,7 @@ namespace XmlPrintBridge
             menu.Items.AddRange(new ToolStripItem[] { status, new ToolStripSeparator(), open, test, pause,
                 new ToolStripMenuItem("Ver registro", null, (s, e) => OpenLog()), new ToolStripSeparator(),
                 new ToolStripMenuItem("Salir", null, (s, e) => Quit()) });
+            DarkMenu.Apply(menu);
             tray.ContextMenuStrip = menu;
             tray.DoubleClick += (s, e) => form.Reveal();
             bridge.Changed += Refresh;
@@ -112,8 +114,8 @@ namespace XmlPrintBridge
             {
                 canvas.SmoothingMode = SmoothingMode.AntiAlias;
                 canvas.DrawIcon(logo, new Rectangle(0, 0, 32, 32));
-                canvas.FillEllipse(Brushes.White, 16, 16, 16, 16);
-                canvas.FillEllipse(fill, 18, 18, 12, 12);
+                canvas.FillEllipse(Brushes.Black, 17, 17, 15, 15);
+                canvas.FillEllipse(fill, 19, 19, 11, 11);
                 // Three icons for the life of the process: the handles are released on exit.
                 return Icon.FromHandle(image.GetHicon());
             }

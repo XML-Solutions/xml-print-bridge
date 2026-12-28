@@ -64,7 +64,7 @@ namespace XmlPrintBridge
         public PreviewPane()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
-            BackColor = SystemColors.ControlDark;
+            BackColor = Theme.Base;
         }
 
         public void Show(LabelImage value)

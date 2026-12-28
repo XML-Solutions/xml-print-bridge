@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the Windows installer on Linux. Needs a .NET SDK 8+, Wine, ImageMagick, unzip and Node.
+# Builds the Windows installer on Linux. Needs a .NET SDK 8+, Wine, ImageMagick, librsvg, unzip and Node.
 # Set XML_PRINT_TEST_LABEL to a PDF outside this repository to replace the generic test label.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); repo=$(dirname "$here")
@@ -38,8 +38,11 @@ if [ -n "${XML_PRINT_TEST_LABEL:-}" ]; then
 else
   node "$here/make-test-label.mjs" "$app/etiqueta-prueba.pdf"
 fi
-magick -background none "$here/assets/icon.svg" -resize 256x256 -define icon:auto-resize=256,64,48,32,24,16 "$stage/icon.ico"
-"${DOTNET:-dotnet}" build "$here/tray" -c Release -v quiet --nologo -p:Version="$version" -p:IconFile="$stage/icon.ico" \
+for size in 256 64 48 32 24 16; do rsvg-convert -w $size -h $size "$here/assets/icon.svg" -o "$work/icon-$size.png"; done
+magick "$work"/icon-{256,64,48,32,24,16}.png "$stage/icon.ico"
+rsvg-convert -h 78 "$here/assets/logo.svg" -o "$stage/logo.png"
+mkdir "$app/fonts"; cp "$here"/assets/fonts/*.ttf "$app/fonts/"; cp "$here"/assets/fonts/*-OFL.txt "$app/licenses/"
+"${DOTNET:-dotnet}" build "$here/tray" -c Release -v quiet --nologo -p:Version="$version" -p:IconFile="$stage/icon.ico" -p:LogoFile="$stage/logo.png" \
   -p:BaseIntermediateOutputPath="$work/obj/" -p:OutputPath="$work/tray/"
 cp "$work/tray/XmlPrintBridge.exe" "$app/"
 

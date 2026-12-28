@@ -30,6 +30,7 @@ namespace XmlPrintBridge
                     quitSignal.Reset();
                     Application.EnableVisualStyles();
                     Application.SetCompatibleTextRenderingDefault(false);
+                    Theme.Load();
                     using (var app = new TrayApp(showSignal, quitSignal, args.Length == 1 && args[0] == "--background"))
                         Application.Run(app);
                     return 0;

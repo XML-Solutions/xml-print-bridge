@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-28
+
+### Added
+
+- Paper size configured in the Windows driver, with a warning when it differs from the label.
+
+### Changed
+
+- XML Studio identity in the Windows application and installer: isotype, brand palette, Plus Jakarta Sans and JetBrains Mono (both OFL).
+- The window scales with the display setting.
+
 ## [0.4.0] - 2026-12-28
 
 ### Added

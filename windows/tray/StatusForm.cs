@@ -14,23 +14,29 @@ namespace XmlPrintBridge
         const string CaptureChoice = "Guardar PDF sin imprimir (prueba)";
         readonly Settings settings;
         readonly Bridge bridge;
-        readonly Label status = new Label { AutoSize = true, Margin = new Padding(3, 3, 3, 12) };
-        readonly ComboBox printers = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
-        readonly TextBox origin = new TextBox { Dock = DockStyle.Fill };
-        readonly Button save = Action("Guardar");
-        readonly Button test = Action("Imprimir etiqueta de prueba");
-        readonly Button other = Action("Imprimir un PDF...");
-        readonly Button code = Action("Mostrar código");
-        readonly TextBox codeText = new TextBox { ReadOnly = true, Dock = DockStyle.Fill, Font = new Font("Consolas", 12f) };
-        readonly ListView jobs = new ListView { View = View.Details, FullRowSelect = true, Dock = DockStyle.Fill, HeaderStyle = ColumnHeaderStyle.Nonclickable };
-        readonly CheckBox rotate = new CheckBox { Text = "Girar 90°", AutoSize = true, Anchor = AnchorStyles.Left };
-        readonly CheckBox startup = new CheckBox { Text = "Iniciar con Windows", AutoSize = true };
-        readonly Button hold = Action("Pausar impresión");
-        readonly Button cancel = Action("Cancelar trabajo");
-        readonly Button purge = Action("Vaciar cola");
-        readonly Label queue = new Label { AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 10, 3, 6) };
+        // Shown in the footer once it has an address.
+        const string Coffee = "";
+        readonly Label status = Caption("", Theme.Strong, Theme.Snow);
+        readonly Picker printers = new Picker();
+        readonly Field origin = new Field();
+        readonly Field codeText = new Field(true);
+        readonly FlatButton save = new FlatButton("Guardar");
+        readonly FlatButton test = new FlatButton("Imprimir etiqueta de prueba", true);
+        readonly FlatButton other = new FlatButton("Imprimir un PDF");
+        readonly FlatButton code = new FlatButton("Mostrar código");
+        readonly FlatButton hold = new FlatButton("Pausar impresión");
+        readonly FlatButton cancel = new FlatButton("Cancelar trabajo");
+        readonly FlatButton purge = new FlatButton("Vaciar cola");
+        readonly JobList jobs = new JobList();
+        readonly Toggle rotate = new Toggle("Girar 90°");
+        readonly Toggle startup = new Toggle("Iniciar con Windows");
+        readonly Label queue = Caption("", Theme.Text, Theme.Slate);
+        readonly Label empty = Caption("Aún no hay trabajos.", Theme.Text, Theme.Muted);
+        readonly Label paperText = Caption("", Theme.Text, Theme.Muted);
         readonly PreviewPane preview = new PreviewPane { Dock = DockStyle.Fill };
-        readonly Label previewText = new Label { AutoSize = true, Margin = new Padding(3, 6, 3, 0) };
+        readonly Label previewText = Caption("", Theme.Text, Theme.Slate);
+        LabelImage current;
+        Paper paper;
         readonly Timer clock = new Timer { Interval = 1000 };
         List<JobRow> rows = new List<JobRow>();
         string listed = "", shown, wanted;
@@ -46,106 +52,179 @@ namespace XmlPrintBridge
             this.bridge = bridge;
             Text = "XML Print Bridge";
             Icon = icon;
-            Font = SystemFonts.MessageBoxFont;
-            AutoScaleMode = AutoScaleMode.Font;
+            BackColor = Theme.Base;
+            ForeColor = Theme.Snow;
+            Font = Theme.Text;
+            AutoScaleMode = AutoScaleMode.None;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(980, 600);
-            MinimumSize = new Size(900, 520);
-            status.Font = new Font(Font, FontStyle.Bold);
-            jobs.Columns.Add("Hora", 160);
-            jobs.Columns.Add("Origen", 380);
-            jobs.Columns.Add("Copias", 80);
-            jobs.Columns.Add("Estado", 220);
+            ClientSize = new Size(1040, 700);
+            jobs.Columns.Add("Hora");
+            jobs.Columns.Add("Origen");
+            jobs.Columns.Add("Copias");
+            jobs.Columns.Add("Estado");
+            jobs.Resize += (s, e) => jobs.Fit(180, 0, 70, 170);
+            codeText.Input.ReadOnly = true;
 
-            jobs.MultiSelect = false;
-            jobs.HideSelection = false;
+            var label = new Card { ColumnCount = 1 };
+            label.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            Row(label, Heading("Vista previa"));
+            label.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            label.Controls.Add(preview, 0, label.RowCount++);
+            previewText.Margin = new Padding(0, 8, 0, 10);
+            Row(label, previewText);
+            Row(label, Bar(test, other));
 
-            var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, Margin = Padding.Empty };
-            grid.ColumnStyles.Add(new ColumnStyle());
-            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            grid.ColumnStyles.Add(new ColumnStyle());
-            Row(grid, status, 3);
-            Row(grid, Caption("Impresora"), 1, printers, rotate);
-            Row(grid, Caption("Dirección web"), 1, origin, save);
-            Row(grid, Caption("Código"), 1, codeText, code);
-            var actions = Bar(test, other);
-            Row(grid, new Label { AutoSize = true }, 1, actions);
-            grid.SetColumnSpan(actions, 2);
-            var log = Action("Ver registro");
-            grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            grid.RowCount++;
+            var setup = new Card { ColumnCount = 2 };
+            setup.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            setup.ColumnStyles.Add(new ColumnStyle());
+            Wide(setup, Heading("Impresora"));
+            Row(setup, printers, rotate);
+            paperText.Margin = new Padding(0, 8, 0, 18);
+            paperText.MaximumSize = new Size(400, 0);
+            Wide(setup, paperText);
+            Wide(setup, Heading("Conexión con la web"));
+            Wide(setup, Caption("Dirección", Theme.Text, Theme.Muted));
+            Row(setup, origin, save);
+            var caption = Caption("Código de emparejamiento", Theme.Text, Theme.Muted);
+            caption.Margin = new Padding(0, 12, 0, 4);
+            Wide(setup, caption);
+            Row(setup, codeText, code);
+            setup.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            setup.RowCount++;
 
-            var side = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Margin = new Padding(12, 0, 0, 0) };
-            side.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            side.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            side.Controls.Add(preview, 0, side.RowCount++ - 1);
-            side.RowStyles.Add(new RowStyle());
-            side.Controls.Add(previewText, 0, 1);
+            var list = new Card { ColumnCount = 2 };
+            list.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            list.ColumnStyles.Add(new ColumnStyle());
+            var title = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty, BackColor = Theme.Surface, Anchor = AnchorStyles.Left };
+            var name = Heading("Cola");
+            name.Margin = new Padding(0, 0, 14, 0);
+            queue.Margin = new Padding(0, 3, 0, 0);
+            title.Controls.AddRange(new Control[] { name, queue });
+            Row(list, title, Bar(hold, cancel, purge));
+            list.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            var body = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Surface, Margin = new Padding(0, 10, 0, 0) };
+            empty.Location = new Point(6, 36);
+            body.Controls.Add(empty);
+            body.Controls.Add(jobs);
+            list.Controls.Add(body, 0, list.RowCount++);
+            list.SetColumnSpan(body, 2);
 
-            var bottom = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = Padding.Empty };
-            bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            bottom.ColumnStyles.Add(new ColumnStyle());
-            bottom.Controls.Add(startup, 0, 0);
-            bottom.Controls.Add(log, 1, 0);
-
-            var page = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(12), ColumnCount = 2, RowCount = 4 };
-            page.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 57));
-            page.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 43));
-            page.RowStyles.Add(new RowStyle(SizeType.Absolute, 14 * Font.Height));
-            page.RowStyles.Add(new RowStyle());
+            var page = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(16, 0, 16, 8), ColumnCount = 2, BackColor = Theme.Base };
+            page.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 54));
+            page.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 46));
+            page.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));
+            page.RowStyles.Add(new RowStyle(SizeType.Absolute, 332));
             page.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            page.RowStyles.Add(new RowStyle());
-            page.Controls.Add(grid, 0, 0);
-            page.Controls.Add(side, 1, 0);
-            var tools = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = Padding.Empty };
-            tools.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            tools.ColumnStyles.Add(new ColumnStyle());
-            tools.Controls.Add(queue, 0, 0);
-            tools.Controls.Add(Bar(hold, cancel, purge), 1, 0);
-            page.Controls.Add(tools, 0, 1);
-            page.SetColumnSpan(tools, 2);
-            page.Controls.Add(jobs, 0, 2);
-            page.SetColumnSpan(jobs, 2);
-            page.Controls.Add(bottom, 0, 3);
-            page.SetColumnSpan(bottom, 2);
+            page.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
+            page.Controls.Add(Brand(), 0, 0);
+            status.AutoSize = false;
+            status.Dock = DockStyle.Fill;
+            status.TextAlign = ContentAlignment.MiddleRight;
+            status.Margin = Padding.Empty;
+            page.Controls.Add(status, 1, 0);
+            label.Margin = new Padding(0, 0, 6, 6);
+            setup.Margin = new Padding(6, 0, 0, 6);
+            list.Margin = new Padding(0, 6, 0, 0);
+            page.Controls.Add(label, 0, 1);
+            page.Controls.Add(setup, 1, 1);
+            page.Controls.Add(list, 0, 2);
+            page.SetColumnSpan(list, 2);
+            startup.Margin = Padding.Empty;
+            page.Controls.Add(startup, 0, 3);
+            var links = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Right, Margin = Padding.Empty };
+            if (Coffee.Length > 0) links.Controls.Add(Link("Invítame un café", () => Open(Coffee), Theme.Emerald));
+            links.Controls.Add(Link("Ver registro", TrayApp.OpenLog, Theme.Slate));
+            links.Controls.Add(Link("xmls.app", () => Open("https://xmls.app"), Theme.Slate));
+            var version = Caption("v" + Application.ProductVersion.Split('+')[0], Theme.Mono, Theme.Muted);
+            version.Margin = new Padding(12, 1, 0, 0);
+            links.Controls.Add(version);
+            page.Controls.Add(links, 1, 3);
             Controls.Add(page);
+
+            // Everything above is in 96 dpi units. Fonts are in points and scale on their own.
+            var factor = DeviceDpi / 96f;
+            if (factor > 1) Scale(new SizeF(factor, factor));
+            var area = Screen.FromPoint(Cursor.Position).WorkingArea.Size;
+            var least = SizeFromClientSize(new Size(Theme.Px(this, 940), Theme.Px(this, 600)));
+            MinimumSize = new Size(Math.Min(least.Width, area.Width), Math.Min(least.Height, area.Height));
+            Size = new Size(Math.Min(Width, area.Width), Math.Min(Height, area.Height));
 
             AcceptButton = save;
             save.Click += async (s, e) => await Apply();
             test.Click += (s, e) => Test?.Invoke();
             other.Click += async (s, e) => await PrintOther();
             code.Click += (s, e) => bridge.RequestCode();
-            log.Click += (s, e) => TrayApp.OpenLog();
             hold.Click += (s, e) => ToggleHold();
             cancel.Click += async (s, e) => await CancelSelected();
             purge.Click += async (s, e) => await PurgeAll();
             jobs.SelectedIndexChanged += async (s, e) => { if (!filling) { Sync(); await ShowPreview(); } };
             rotate.CheckedChanged += (s, e) => Turn();
-            printers.SelectedIndexChanged += (s, e) => Turn();
+            printers.SelectedIndexChanged += (s, e) => ReadPaper();
             startup.Click += (s, e) => Settings.StartsWithWindows = startup.Checked;
             bridge.Changed += Sync;
-            bridge.CodeIssued += value => { codeText.Text = value; codeEnds = DateTime.Now.AddSeconds(120); };
+            bridge.CodeIssued += value => { codeText.Input.Text = value; codeEnds = DateTime.Now.AddSeconds(120); };
             clock.Tick += async (s, e) => await Poll();
             VisibleChanged += async (s, e) => { clock.Enabled = Visible; if (Visible) { await Poll(); await ShowPreview(); } };
             Sync();
         }
 
-        static Button Action(string text) => new Button { Text = text, AutoSize = true, Padding = new Padding(6, 1, 6, 1) };
+        static Label Caption(string text, Font font, Color color) =>
+            new Label { Text = text, Font = font, ForeColor = color, AutoSize = true, Margin = new Padding(0, 0, 0, 4), UseMnemonic = false };
+        static Label Heading(string text)
+        {
+            var label = Caption(text, Theme.Title, Theme.Snow);
+            label.Margin = new Padding(0, 0, 0, 10);
+            return label;
+        }
+
+        static LinkLabel Link(string text, Action action, Color color)
+        {
+            var link = new LinkLabel
+            {
+                Text = text, AutoSize = true, Font = Theme.Text, LinkColor = color, ActiveLinkColor = Theme.Emerald,
+                LinkBehavior = LinkBehavior.HoverUnderline, Margin = new Padding(12, 0, 0, 0)
+            };
+            link.LinkClicked += (s, e) => action();
+            return link;
+        }
+
+        static void Open(string address)
+        {
+            try { System.Diagnostics.Process.Start(address)?.Dispose(); }
+            catch (Exception error) { Log.Write("No se abrió el navegador: " + error.Message); }
+        }
+
+        static Control Brand()
+        {
+            var bar = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Left, Margin = Padding.Empty };
+            using (var stream = typeof(StatusForm).Assembly.GetManifestResourceStream("logo.png"))
+            using (var image = Image.FromStream(stream))
+                bar.Controls.Add(new PictureBox { Image = new Bitmap(image), SizeMode = PictureBoxSizeMode.Zoom, Size = new Size(138, 26), Margin = new Padding(0, 0, 14, 0) });
+            var name = Caption("Print Bridge", Theme.Title, Theme.Slate);
+            name.Margin = new Padding(0, 2, 0, 0);
+            bar.Controls.Add(name);
+            return bar;
+        }
+
         static FlowLayoutPanel Bar(params Control[] items)
         {
-            var bar = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 0, 4) };
+            var bar = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty, BackColor = Theme.Surface };
+            items[items.Length - 1].Margin = Padding.Empty;
             bar.Controls.AddRange(items);
             return bar;
         }
-        static Label Caption(string text) => new Label { Text = text, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 6, 12, 6) };
 
-        static void Row(TableLayoutPanel grid, Control first, int span, params Control[] rest)
+        static void Row(TableLayoutPanel grid, params Control[] items)
         {
-            var row = grid.RowCount++;
             grid.RowStyles.Add(new RowStyle());
-            grid.Controls.Add(first, 0, row);
-            grid.SetColumnSpan(first, span);
-            for (var i = 0; i < rest.Length; i++) grid.Controls.Add(rest[i], span + i, row);
+            for (var i = 0; i < items.Length; i++) grid.Controls.Add(items[i], i, grid.RowCount);
+            grid.RowCount++;
+        }
+
+        static void Wide(TableLayoutPanel grid, Control item)
+        {
+            Row(grid, item);
+            grid.SetColumnSpan(item, 2);
         }
 
         public static string Describe(Bridge bridge, Settings settings)
@@ -164,7 +243,8 @@ namespace XmlPrintBridge
         {
             var active = bridge.State == BridgeState.Running;
             status.Text = Describe(bridge, settings);
-            status.ForeColor = bridge.State == BridgeState.Failed ? Color.FromArgb(185, 28, 28) : SystemColors.ControlText;
+            status.ForeColor = bridge.State == BridgeState.Failed ? Theme.Danger : !settings.Ready || settings.Held ? Theme.Warning
+                : active ? Theme.Emerald : Theme.Slate;
             test.Enabled = other.Enabled = active && !printing;
             code.Enabled = active && settings.Origin.Length > 0;
             save.Enabled = !saving;
@@ -172,7 +252,7 @@ namespace XmlPrintBridge
             hold.Text = settings.Held ? "Reanudar impresión" : "Pausar impresión";
             cancel.Enabled = active && Selected?.Queued == true;
             purge.Enabled = active;
-            if (!active) codeText.Text = "";
+            if (!active) codeText.Input.Text = "";
         }
 
         public void Reveal()
@@ -188,9 +268,10 @@ namespace XmlPrintBridge
                 printers.SelectedItem = settings.CaptureOnly ? CaptureChoice : settings.Printer;
                 jobs.SelectedItems.Clear();
                 rotate.Checked = settings.Rotate;
-                origin.Text = settings.Origin;
+                origin.Input.Text = settings.Origin;
                 startup.Checked = Settings.StartsWithWindows;
             }
+            else ReadPaper();
             Show();
             if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
             Activate();
@@ -200,7 +281,7 @@ namespace XmlPrintBridge
         {
             var choice = printers.SelectedItem as string;
             if (string.IsNullOrEmpty(choice)) { Warn("Elige una impresora."); return; }
-            if (!Settings.TryOrigin(origin.Text, out var address))
+            if (!Settings.TryOrigin(origin.Input.Text, out var address))
             {
                 Warn("Escribe solo la dirección del sitio, por ejemplo https://app.example.org");
                 return;
@@ -209,7 +290,7 @@ namespace XmlPrintBridge
             var moving = settings.Ready && (settings.CaptureOnly != (choice == CaptureChoice) || settings.Printer != target);
             var pending = rows.Count(row => row.Queued);
             if (moving && pending > 0 && bridge.State == BridgeState.Running &&
-                !Ask("Hay " + Labels(pending) + " en cola para " + settings.Destination + ". Para cambiar de destino hay que cancelarlas.")) return;
+                !Ask("Hay " + Labels(pending) + " en cola para " + settings.Destination + ". Para cambiar de destino hay que cancelarlos.", "Cancelar y cambiar")) return;
             saving = true;
             Sync();
             try
@@ -220,7 +301,7 @@ namespace XmlPrintBridge
                 settings.CaptureOnly = choice == CaptureChoice;
                 settings.Printer = settings.CaptureOnly ? "" : choice;
                 settings.Rotate = rotate.Checked;
-                settings.Origin = origin.Text = address;
+                settings.Origin = origin.Input.Text = address;
                 settings.Save();
                 if (!shutting) bridge.Start(settings);
             }
@@ -261,8 +342,7 @@ namespace XmlPrintBridge
 
         JobRow Selected => jobs.SelectedItems.Count == 0 ? null : (JobRow)jobs.SelectedItems[0].Tag;
         static string Labels(int count) => count == 1 ? "1 trabajo" : count + " trabajos";
-        bool Ask(string text) => MessageBox.Show(this, text + "\n\n¿Continuar?", Text, MessageBoxButtons.YesNo,
-            MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+        bool Ask(string text, string action) => Prompt.Show(this, text, action);
 
         public void ToggleHold()
         {
@@ -293,7 +373,7 @@ namespace XmlPrintBridge
             var pending = rows.Count(row => row.Queued);
             if (pending + sent == 0) { Warn("La cola ya está vacía."); return; }
             if (!Ask("Se cancelarán " + Labels(pending) + " en espera" + (sent > 0 ? " y " + Labels(sent) + " en la cola de Windows" : "") + ". " +
-                "Los documentos de otros programas no se tocan.")) return;
+                "Los documentos de otros programas no se tocan.", "Vaciar cola")) return;
             try
             {
                 var cancelled = await bridge.Purge();
@@ -313,7 +393,7 @@ namespace XmlPrintBridge
 
         async Task Poll()
         {
-            if (codeText.Text.Length > 0 && DateTime.Now >= codeEnds) codeText.Text = "";
+            if (codeText.Input.Text.Length > 0 && DateTime.Now >= codeEnds) codeText.Input.Text = "";
             if (!Visible || polling || bridge.State != BridgeState.Running) return;
             polling = true;
             try
@@ -352,6 +432,8 @@ namespace XmlPrintBridge
                 jobs.Items.Add(new ListViewItem(new[] { row.Time.ToString("dd/MM/yyyy HH:mm:ss"),
                     row.Owner == "local" ? "Este equipo" : row.Owner, row.Copies.ToString(), StatusText(row.Status) })
                 { Tag = row, Selected = row.Id == selected });
+            foreach (ListViewItem item in jobs.Items) item.SubItems[3].ForeColor = StatusColor(((JobRow)item.Tag).Status);
+            empty.Visible = rows.Count == 0;
             jobs.EndUpdate();
             filling = false;
         }
@@ -370,7 +452,7 @@ namespace XmlPrintBridge
                 var name = chosen ? "Trabajo seleccionado" : "Último trabajo";
                 if (pdf == null && chosen)
                 {
-                    if (key == wanted) { preview.Show(null); shown = null; previewText.Text = "El PDF de ese trabajo ya no está guardado."; }
+                    if (key == wanted) { preview.Show(null); current = null; shown = null; previewText.Text = "El PDF de ese trabajo ya no está guardado."; }
                     return;
                 }
                 if (pdf == null)
@@ -381,22 +463,48 @@ namespace XmlPrintBridge
                 var label = await LabelImage.Render(pdf);
                 if (key != wanted || IsDisposed) { label.Image.Dispose(); return; }
                 preview.Show(label);
-                shown = name + ": " + label.Width.ToString("0.#") + " × " + label.Height.ToString("0.#") + " mm" +
+                current = label;
+                shown = name + ": " + Paper.Size(label.Width, label.Height) +
                     (label.Pages > 1 ? ". Página 1 de " + label.Pages : "");
                 Turn();
             }
             catch (Exception error)
             {
                 Log.Write("Sin vista previa: " + error.Message);
-                if (key == wanted && !IsDisposed) { preview.Show(null); shown = null; previewText.Text = "No se pudo mostrar este PDF."; }
+                if (key == wanted && !IsDisposed) { preview.Show(null); current = null; shown = null; previewText.Text = "No se pudo mostrar este PDF."; }
             }
+        }
+
+        void ReadPaper()
+        {
+            paper = null;
+            var choice = printers.SelectedItem as string;
+            if (!string.IsNullOrEmpty(choice) && choice != CaptureChoice)
+            {
+                try { paper = Paper.Read(choice); }
+                catch (Exception error) { Log.Write("No se leyó el papel del driver: " + error.Message); }
+            }
+            Turn();
         }
 
         void Turn()
         {
+            ShowPaper();
             preview.Turned = rotate.Checked;
             if (shown != null) previewText.Text = shown + (rotate.Checked ? ". Girada 90°" : "");
         }
+
+        void ShowPaper()
+        {
+            var fits = paper == null || current == null || paper.Fits(current.Width, current.Height);
+            paperText.ForeColor = fits ? Theme.Muted : Theme.Warning;
+            paperText.Text = paper == null ? "El driver no informa el tamaño del papel."
+                : "Papel en Windows: " + paper + (fits ? "" : ". No coincide con la etiqueta.");
+            if (printers.SelectedItem as string == CaptureChoice) paperText.Text = "Los PDF se guardan sin imprimir.";
+        }
+
+        static Color StatusColor(string value) => value == "spooled" || value == "captured" ? Theme.Emerald
+            : value == "queued" || value == "submitting" ? Theme.Warning : value == "cancelled" ? Theme.Muted : Theme.Danger;
 
         static string StatusText(string value)
         {
@@ -411,13 +519,19 @@ namespace XmlPrintBridge
             }
         }
 
-        void Warn(string text) => MessageBox.Show(this, text, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        void Warn(string text) => Prompt.Show(this, text);
 
         public void Shut()
         {
             shutting = true;
             clock.Stop();
             Close();
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            Theme.DarkFrame(this);
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
