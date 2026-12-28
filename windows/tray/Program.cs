@@ -17,7 +17,7 @@ namespace XmlPrintBridge
             using (var showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, Id + ".Show"))
             using (var quitSignal = new EventWaitHandle(false, EventResetMode.AutoReset, Id + ".Quit"))
             {
-                if (!Acquire(mutex, 0))
+                if (!Acquire(mutex, args.Length == 1 && args[0] == "--restart" ? 45000 : 0))
                 {
                     (quit ? quitSignal : showSignal).Set();
                     if (!quit) return 0;
@@ -30,6 +30,7 @@ namespace XmlPrintBridge
                     quitSignal.Reset();
                     Application.EnableVisualStyles();
                     Application.SetCompatibleTextRenderingDefault(false);
+                    Language.Use(Settings.Load(out _).Language);
                     Theme.Load();
                     using (var app = new TrayApp(showSignal, quitSignal, args.Length == 1 && args[0] == "--background"))
                         Application.Run(app);

@@ -41,7 +41,7 @@ namespace XmlPrintBridge
                 catch (IOException) { }
                 process.StandardOutput.BaseStream.CopyTo(output);
                 limit.Wait();
-                if (process.ExitCode != 0) throw new InvalidDataException("PDF ilegible");
+                if (process.ExitCode != 0) throw new InvalidDataException("Unreadable PDF");
                 var bytes = output.ToArray();
                 var end = Array.IndexOf(bytes, (byte)'\n');
                 var info = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(Encoding.ASCII.GetString(bytes, 0, end));

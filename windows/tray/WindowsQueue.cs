@@ -85,11 +85,11 @@ namespace XmlPrintBridge
 
         static string Problem(uint status)
         {
-            if ((status & 0x40) != 0) return "sin papel";
-            if ((status & 0x20) != 0) return "impresora sin conexión";
-            if ((status & 0x400) != 0) return "la impresora pide atención";
-            if ((status & 0x202) != 0) return "error de impresión";
-            if ((status & 0x1) != 0) return "en pausa en Windows";
+            if ((status & 0x40) != 0) return Language.T("out of paper", "sin papel");
+            if ((status & 0x20) != 0) return Language.T("printer offline", "impresora sin conexión");
+            if ((status & 0x400) != 0) return Language.T("the printer needs attention", "la impresora pide atención");
+            if ((status & 0x202) != 0) return Language.T("printing error", "error de impresión");
+            if ((status & 0x1) != 0) return Language.T("paused in Windows", "en pausa en Windows");
             return "";
         }
     }

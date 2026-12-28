@@ -36,7 +36,7 @@ flowchart LR
 
 **Windows:** download the installer from
 [Releases](https://github.com/zSnowww/xml-print-bridge/releases/latest), choose a
-printer and print the test label. See the [Windows guide](docs/windows.md).
+printer and print the test label. It is in English and Spanish. See the [Windows guide](docs/windows.md).
 
 **Linux, macOS or from source:** with Node.js 22.13 or newer, follow
 [Run from source](docs/configuration.md). It starts by saving PDFs to a folder, so
@@ -99,7 +99,7 @@ Current limits:
 
 - One web origin and one printer per bridge.
 - A page reload asks for a new code.
-- The Windows interface is in Spanish, and its installer is not code-signed.
+- The Windows installer is not code-signed.
 - There is no macOS printing backend, only capture.
 - The paper size comes from the driver. The loaded roll is not detected.
 

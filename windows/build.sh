@@ -25,8 +25,8 @@ unzip -qjo "$cache/node-$NODE.zip" "node-v$NODE-win-x64/LICENSE" -d "$work" && m
 unzip -qjo "$cache/sumatra-$SUMATRA.zip" -d "$work/sumatra" && mv "$work"/sumatra/SumatraPDF*.exe "$app/sumatra/SumatraPDF.exe"
 cp "$cache/sumatra-$SUMATRA-COPYING" "$app/licenses/sumatrapdf-GPLv3.txt"
 cp "$repo/LICENSE" "$app/licenses/xml-print-bridge.txt"
-printf 'SumatraPDF %s se incluye sin modificar bajo GPLv3.\r\nCódigo fuente: https://github.com/sumatrapdfreader/sumatrapdf/tree/%srel\r\n' \
-  "$SUMATRA" "$SUMATRA" > "$app/licenses/sumatrapdf-fuente.txt"
+printf 'SumatraPDF %s is included unmodified under the GPLv3.\r\nSource code: https://github.com/sumatrapdfreader/sumatrapdf/tree/%srel\r\n' \
+  "$SUMATRA" "$SUMATRA" > "$app/licenses/sumatrapdf-source.txt"
 cp -r "$repo/src" "$repo/package.json" "$app/bridge/"
 mkdir "$app/preview"; cp "$here"/preview/{package.json,package-lock.json,render.mjs} "$app/preview/"
 npm ci --prefix "$app/preview" --omit=dev --ignore-scripts --no-audit --no-fund --silent

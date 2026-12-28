@@ -12,8 +12,8 @@ namespace XmlPrintBridge
     {
         readonly NotifyIcon tray = new NotifyIcon();
         readonly ToolStripMenuItem status = new ToolStripMenuItem { Enabled = false };
-        readonly ToolStripMenuItem test = new ToolStripMenuItem("Imprimir etiqueta de prueba");
-        readonly ToolStripMenuItem pause = new ToolStripMenuItem("Pausar impresión");
+        readonly ToolStripMenuItem test = new ToolStripMenuItem(Language.T("Print test label", "Imprimir etiqueta de prueba"));
+        readonly ToolStripMenuItem pause = new ToolStripMenuItem(Language.T("Pause printing", "Pausar impresión"));
         readonly Icon running, idle, failed;
         readonly Bridge bridge;
         readonly Settings settings;
@@ -38,8 +38,9 @@ namespace XmlPrintBridge
             }
             form = new StatusForm(settings, bridge, running);
             form.Test += PrintTest;
+            form.Switch += SwitchLanguage;
 
-            var open = new ToolStripMenuItem("Abrir", null, (s, e) => form.Reveal());
+            var open = new ToolStripMenuItem(Language.T("Open", "Abrir"), null, (s, e) => form.Reveal());
             open.Font = new Font(open.Font, FontStyle.Bold);
             test.Click += (s, e) => PrintTest();
             pause.Click += (s, e) =>
@@ -49,8 +50,8 @@ namespace XmlPrintBridge
             };
             var menu = new ContextMenuStrip();
             menu.Items.AddRange(new ToolStripItem[] { status, new ToolStripSeparator(), open, test, pause,
-                new ToolStripMenuItem("Ver registro", null, (s, e) => OpenLog()), new ToolStripSeparator(),
-                new ToolStripMenuItem("Salir", null, (s, e) => Quit()) });
+                new ToolStripMenuItem(Language.T("View log", "Ver registro"), null, (s, e) => OpenLog()), new ToolStripSeparator(),
+                new ToolStripMenuItem(Language.T("Quit", "Salir"), null, (s, e) => Quit()) });
             DarkMenu.Apply(menu);
             tray.ContextMenuStrip = menu;
             tray.DoubleClick += (s, e) => form.Reveal();
@@ -76,7 +77,7 @@ namespace XmlPrintBridge
             status.Text = StatusForm.Describe(bridge, settings);
             test.Enabled = active;
             pause.Enabled = active || bridge.State == BridgeState.Failed;
-            pause.Text = bridge.State == BridgeState.Failed ? "Reintentar" : settings.Held ? "Reanudar impresión" : "Pausar impresión";
+            pause.Text = bridge.State == BridgeState.Failed ? Language.T("Try again", "Reintentar") : settings.Held ? Language.T("Resume printing", "Reanudar impresión") : Language.T("Pause printing", "Pausar impresión");
             tray.Icon = active && !settings.Held ? running : bridge.State == BridgeState.Failed ? failed : idle;
             var tip = "XML Print Bridge: " + status.Text;
             tray.Text = tip.Length > 63 ? tip.Substring(0, 60) + "..." : tip;
@@ -92,8 +93,21 @@ namespace XmlPrintBridge
 
         public static void OpenLog()
         {
-            if (!File.Exists(Log.FilePath)) Log.Write("Registro creado.");
+            if (!File.Exists(Log.FilePath)) Log.Write("Log created.");
             Process.Start("notepad.exe", "\"" + Log.FilePath + "\"")?.Dispose();
+        }
+
+        // Texts are set when the window is built, so a new process takes over once this one ends.
+        void SwitchLanguage()
+        {
+            settings.Language = Language.Spanish ? "en" : "es";
+            try
+            {
+                settings.Save();
+                Process.Start(Application.ExecutablePath, "--restart")?.Dispose();
+                Quit();
+            }
+            catch (Exception error) { Log.Write("Language not changed: " + error.Message); }
         }
 
         async void Quit()

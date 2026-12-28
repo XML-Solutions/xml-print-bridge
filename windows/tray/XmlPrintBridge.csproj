@@ -10,7 +10,7 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <ApplicationIcon>$(IconFile)</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Company>XML Solutions</Company>
+    <Company>XML Studio</Company>
     <Product>XML Print Bridge</Product>
     <AssemblyTitle>XML Print Bridge</AssemblyTitle>
     <DebugType>none</DebugType>

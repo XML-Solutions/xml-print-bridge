@@ -26,7 +26,7 @@ function barcode(text, x, y, height, module) {
 
 const text = (size, x, y, value) => `BT /F1 ${size} Tf ${x} ${y} Td (${value}) Tj ET\n`
 let page = `0.7 w ${MM} ${MM} ${288 - 2 * MM} ${144 - 2 * MM} re S\n`
-page += text(13, 16, 118, 'XML Print Bridge') + text(9, 16, 104, 'Etiqueta de prueba 101.6 x 50.8 mm')
+page += text(13, 16, 118, 'XML Print Bridge') + text(9, 16, 104, 'Test label / Etiqueta de prueba, 101.6 x 50.8 mm')
 // Two dots per module at 203 dpi.
 page += barcode('XML-PRINT-TEST', 16, 48, 44, 72 / 203 * 2) + text(8, 16, 37, 'XML-PRINT-TEST')
 for (let i = 0; i <= 8; i++) page += `${16 + i * 10 * MM} 14 m ${16 + i * 10 * MM} ${i % 4 ? 20 : 24} l S\n`

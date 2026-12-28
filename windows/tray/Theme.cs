@@ -39,7 +39,7 @@ namespace XmlPrintBridge
                     AddFontResourceExW(Path.Combine(folder, name), 0x10, IntPtr.Zero);
                     Files.AddFontFile(Path.Combine(folder, name));
                 }
-                catch (Exception error) { Log.Write("Tipografía no disponible: " + error.Message); }
+                catch (Exception error) { Log.Write("Typeface not available: " + error.Message); }
             }
             Text = Make("Plus Jakarta Sans", "Segoe UI", 9.75f, FontStyle.Regular);
             Strong = Make("Plus Jakarta Sans", "Segoe UI", 9.75f, FontStyle.Bold);
@@ -230,7 +230,7 @@ namespace XmlPrintBridge
             e.Graphics.Clear(Parent.BackColor);
             Theme.Box(e.Graphics, ClientRectangle, Theme.Raised, Focused ? Theme.Emerald : Theme.Edge, Theme.Px(this, 6));
             var arrow = Theme.Px(this, 28);
-            TextRenderer.DrawText(e.Graphics, SelectedItem == null ? "Elige una impresora" : (string)SelectedItem, Font,
+            TextRenderer.DrawText(e.Graphics, SelectedItem == null ? Language.T("Choose a printer", "Elige una impresora") : (string)SelectedItem, Font,
                 new Rectangle(Theme.Px(this, 8), 0, Width - arrow - Theme.Px(this, 8), Height), SelectedItem == null ? Theme.Muted : Theme.Snow,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
@@ -362,7 +362,7 @@ namespace XmlPrintBridge
                 var stack = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, BackColor = Theme.Surface, Padding = new Padding(Theme.Px(form, 20)) };
                 stack.Controls.Add(new Label { Text = text, AutoSize = true, MaximumSize = new Size(Theme.Px(form, 400), 0), Margin = new Padding(0, 0, 0, 18) });
                 var bar = new FlowLayoutPanel { AutoSize = true, Anchor = AnchorStyles.Right, Margin = Padding.Empty, BackColor = Theme.Surface };
-                var close = new FlatButton(action == null ? "Entendido" : "Volver", action == null) { DialogResult = DialogResult.Cancel };
+                var close = new FlatButton(action == null ? Language.T("OK", "Entendido") : Language.T("Back", "Volver"), action == null) { DialogResult = DialogResult.Cancel };
                 bar.Controls.Add(close);
                 if (action != null) bar.Controls.Add(new FlatButton(action, true) { DialogResult = DialogResult.OK });
                 stack.Controls.Add(bar);

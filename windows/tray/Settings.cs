@@ -16,6 +16,8 @@ namespace XmlPrintBridge
         public bool Held { get; set; }
         public bool Rotate { get; set; }
         public string Origin { get; set; } = "";
+        /// <summary>"en", "es", or empty to follow Windows.</summary>
+        public string Language { get; set; } = "";
 
         public static string Folder => Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "XML Print Bridge");
@@ -24,7 +26,7 @@ namespace XmlPrintBridge
         static string FilePath => Path.Combine(Folder, "config.json");
 
         [ScriptIgnore] public bool Ready => CaptureOnly || Printer.Length > 0;
-        [ScriptIgnore] public string Destination => CaptureOnly ? "guardar PDF sin imprimir" : Printer;
+        [ScriptIgnore] public string Destination => CaptureOnly ? XmlPrintBridge.Language.T("save PDF without printing", "guardar PDF sin imprimir") : Printer;
 
         public static Settings Load(out bool firstRun)
         {
@@ -41,7 +43,7 @@ namespace XmlPrintBridge
             }
             catch (Exception error)
             {
-                Log.Write("Configuración ilegible: " + error.Message);
+                Log.Write("Unreadable settings: " + error.Message);
                 return new Settings();
             }
         }

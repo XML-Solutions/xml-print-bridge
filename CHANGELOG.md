@@ -6,6 +6,7 @@
 
 ### Added
 
+- English in the Windows application and installer. Both follow the language of Windows, and the application has a link to switch.
 - Integration guide with strict rules for AI coding assistants, `llms.txt`, and separate configuration and Windows guides.
 - Tests that keep settings, error codes and links in the documentation in step with the code.
 

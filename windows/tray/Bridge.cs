@@ -97,8 +97,8 @@ namespace XmlPrintBridge
             catch (Exception error)
             {
                 process = null;
-                Log.Write("No arrancó: " + error.Message);
-                Set(BridgeState.Failed, "No se pudo iniciar el servicio. Vuelve a instalar el programa.");
+                Log.Write("Did not start: " + error.Message);
+                Set(BridgeState.Failed, Language.T("The service could not start. Install the program again.", "No se pudo iniciar el servicio. Vuelve a instalar el programa."));
             }
         }
 
@@ -123,7 +123,7 @@ namespace XmlPrintBridge
             if (message == null || !message.TryGetValue("event", out var name)) return;
             if ((string)name == "ready")
             {
-                Log.Write("Activo. Destino: " + settings.Destination);
+                Log.Write("Ready. Destination: " + settings.Destination);
                 Set(BridgeState.Running, "");
             }
             else if ((string)name == "code") CodeIssued?.Invoke((string)message["code"]);
@@ -139,16 +139,17 @@ namespace XmlPrintBridge
             if (sender != process) return;
             process = null;
             if (problemCode == "EADDRINUSE")
-                Set(BridgeState.Failed, "Otro programa usa el puerto " + Port + ". Ciérralo y pulsa Guardar.");
+                Set(BridgeState.Failed, Language.T("Another program uses port " + Port + ". Close it and click Save.",
+                    "Otro programa usa el puerto " + Port + ". Ciérralo y pulsa Guardar."));
             else if (problemCode == "destination_pending")
-                Set(BridgeState.Failed, "Quedan trabajos pendientes en el destino anterior. Vuelve a elegirlo para terminarlos.");
+                Set(BridgeState.Failed, Language.T("Jobs are still waiting for the previous printer. Choose it again to finish them.", "Quedan trabajos pendientes en el destino anterior. Vuelve a elegirlo para terminarlos."));
             else if (++failures <= 5)
             {
                 Set(BridgeState.Starting, "");
                 retry.Interval = 2000 * failures;
                 retry.Start();
             }
-            else Set(BridgeState.Failed, "El servicio se detuvo varias veces. Revisa el registro.");
+            else Set(BridgeState.Failed, Language.T("The service stopped several times. Check the log.", "El servicio se detuvo varias veces. Revisa el registro."));
         }
 
         void Set(BridgeState state, string problem)
@@ -186,7 +187,7 @@ namespace XmlPrintBridge
                 await Task.Run(() =>
                 {
                     if (child.WaitForExit(35000)) return;
-                    Log.Write("El servicio no respondió y se cerró.");
+                    Log.Write("The service did not answer and was closed.");
                     try { child.Kill(); child.WaitForExit(5000); } catch (InvalidOperationException) { }
                 });
                 child.Dispose();
@@ -198,7 +199,7 @@ namespace XmlPrintBridge
         public Task<string> Print(string path) => Task.Run(() =>
         {
             var pdf = File.ReadAllBytes(path);
-            if (pdf.Length > MaxPdf) throw new InvalidOperationException("El PDF supera los 2 MB.");
+            if (pdf.Length > MaxPdf) throw new InvalidOperationException(Language.T("The PDF is larger than 2 MB.", "El PDF supera los 2 MB."));
             var request = Request("POST", "/v1/jobs", token);
             request.ContentType = "application/pdf";
             request.ContentLength = pdf.Length;

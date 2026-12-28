@@ -17,6 +17,7 @@ MinVersion=10.0
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern dark
+ShowLanguageDialog=auto
 CloseApplications=no
 SetupIconFile={#Stage}\icon.ico
 UninstallDisplayIcon={app}\{#Exe}
@@ -24,7 +25,12 @@ OutputDir={#Out}
 OutputBaseFilename=XML-Print-Bridge-Setup-{#Version}
 
 [Languages]
+Name: en; MessagesFile: "compiler:Default.isl"
 Name: es; MessagesFile: "compiler:Languages\Spanish.isl"
+
+[CustomMessages]
+en.CloseFailed={#Name} could not be closed. Quit it from the icon next to the clock and try again.
+es.CloseFailed=No se pudo cerrar {#Name}. Ciérralo desde el icono junto al reloj y vuelve a intentarlo.
 
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\bridge"
@@ -40,7 +46,7 @@ Name: "{userprograms}\{#Name}"; Filename: "{app}\{#Exe}"
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "{#Name}"; Flags: uninsdeletevalue dontcreatekey
 
 [Run]
-Filename: "{app}\{#Exe}"; Description: "Abrir {#Name}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#Exe}"; Description: "{cm:LaunchProgram,{#Name}}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
 Filename: "{app}\{#Exe}"; Parameters: "--quit"; RunOnceId: "Quit"
@@ -58,5 +64,5 @@ begin
   Current := ExpandConstant('{app}\{#Exe}');
   if FileExists(Current) then
     if (not Exec(Current, '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code)) or (Code <> 0) then
-      Result := 'No se pudo cerrar {#Name}. Ciérralo desde el icono junto al reloj y vuelve a intentarlo.';
+      Result := CustomMessage('CloseFailed');
 end;

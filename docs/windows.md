@@ -3,24 +3,28 @@
 The installer needs 64-bit Windows 10 or 11 and the driver of your printer. It
 installs for the current user, without administrator rights, and includes
 Node.js, SumatraPDF and PDFium. It is not code-signed yet, so Windows may show
-a warning before running it. The interface is in Spanish.
+a warning before running it.
 
-1. Install it and choose your printer. The change is saved with **Guardar**.
-2. Click **Imprimir etiqueta de prueba**. The ruler must measure 80 mm on paper.
-3. Type the address of your web app under **Dirección**, for example
-   `https://app.example.org`, and click **Guardar**.
-4. Click **Mostrar código** and type the code in your web app.
+The installer and the application are in English and Spanish. They follow the
+language of Windows. To change the application, click **Español** or **English**
+at the bottom of the window.
 
-| Control | What it does |
-| --- | --- |
-| Vista previa | Shows the selected job, the newest one or the test label |
-| Papel en Windows | Paper size set in the driver. Turns yellow if the label has another size |
-| Girar 90° | Use it if labels come out sideways |
-| Pausar impresión | Keeps receiving jobs without printing them |
-| Cancelar trabajo | Cancels the selected job if it is still waiting |
-| Vaciar cola | Cancels everything waiting and removes this program's documents from the Windows queue. Other documents stay |
-| Iniciar con Windows | Starts next to the clock when you sign in |
-| Ver registro | Opens the log |
+1. Install it, choose your printer and click **Save**.
+2. Click **Print test label**. The ruler must measure 80 mm on paper.
+3. Type the address of your web app under **Address**, for example
+   `https://app.example.org`, and click **Save**.
+4. Click **Show code** and type the code in your web app.
+
+| Control | Spanish | What it does |
+| --- | --- | --- |
+| Preview | Vista previa | Shows the selected job, the newest one or the test label |
+| Paper in Windows | Papel en Windows | Paper size set in the driver. Turns yellow if the label has another size |
+| Turn 90° | Girar 90° | Use it if labels come out sideways, then save |
+| Pause printing | Pausar impresión | Keeps receiving jobs without printing them |
+| Cancel job | Cancelar trabajo | Cancels the selected job if it is still waiting |
+| Clear queue | Vaciar cola | Cancels everything waiting and removes this program's documents from the Windows queue. Other documents stay |
+| Start with Windows | Iniciar con Windows | Starts next to the clock when you sign in |
+| View log | Ver registro | Opens the log, which is always in English |
 
 The dot on the icon next to the clock is green when ready, yellow when paused or
 not configured, and red after an error. Closing the window leaves the bridge

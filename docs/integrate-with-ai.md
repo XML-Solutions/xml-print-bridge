@@ -60,8 +60,10 @@ Show a short plan with the files you will change and wait for approval.
 
 ## Step 2: Set up a bridge that only captures
 
-- Windows: install the application, choose **Guardar PDF sin imprimir (prueba)**
-  as the printer, type the development origin in **Dirección** and click **Guardar**.
+- Windows: install the application, choose **Save PDF without printing
+  (test)** as the printer, type the development origin in **Address** and click
+  **Save**. In Spanish: **Guardar PDF sin imprimir (prueba)**, **Dirección** and
+  **Guardar**.
 - Linux or macOS: clone the repository and follow "Capture mode" in
   `docs/configuration.md`, passing the development origin to `--pair`.
 
