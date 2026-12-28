@@ -7,7 +7,7 @@ const pending = "status IN ('queued','submitting')"
 
 // One exclusive connection per queue. Mark the handoff before touching a spooler.
 // After a crash the device may have accepted the job, so never replay that handoff.
-export function openQueue({ file = ':memory:', target, mode, submit, capacity = 100 }) {
+export function openQueue({ file = ':memory:', target, mode, submit, capacity = 100, held = false }) {
   const db = new DatabaseSync(file)
   try {
     db.exec(`
@@ -40,7 +40,13 @@ export function openQueue({ file = ':memory:', target, mode, submit, capacity = 
   let worker
   const waiters = new Map()
   const read = db.prepare(`SELECT ${fields} FROM jobs WHERE owner=? AND id=?`)
-  const latest = db.prepare(`SELECT ${fields}, owner FROM jobs ORDER BY seq DESC LIMIT 20`)
+  const latest = db.prepare(`SELECT ${fields}, owner FROM jobs WHERE ${pending}
+    OR seq IN (SELECT seq FROM jobs ORDER BY seq DESC LIMIT 20) ORDER BY seq DESC`)
+  const any = db.prepare(`SELECT ${fields}, owner FROM jobs WHERE id=?`)
+  const queued = db.prepare("SELECT id FROM jobs WHERE status='queued'")
+  const stored = db.prepare('SELECT pdf FROM jobs WHERE id=?')
+  // Recent documents for the local preview. Memory only: the database drops each PDF when its job ends.
+  const documents = new Map()
   const next = db.prepare("SELECT id,pdf,copies FROM jobs WHERE status='queued' ORDER BY seq LIMIT 1")
   const claim = db.prepare("UPDATE jobs SET status='submitting',updated=? WHERE id=?")
   const finish = db.prepare('UPDATE jobs SET status=?,pdf=NULL,updated=? WHERE id=?')
@@ -49,14 +55,18 @@ export function openQueue({ file = ':memory:', target, mode, submit, capacity = 
   const expiry = setInterval(() => prune.run(Date.now() - day), 3_600_000)
   expiry.unref()
 
-  function settle(id, status) {
-    finish.run(status, Date.now(), id)
+  function release(id, status) {
     for (const resolve of waiters.get(id) ?? []) resolve(status)
     waiters.delete(id)
   }
 
+  function settle(id, status) {
+    finish.run(status, Date.now(), id)
+    release(id, status)
+  }
+
   async function drain() {
-    while (!stopped) {
+    while (!stopped && !held) {
       const job = next.get()
       if (!job) return
       claim.run(Date.now(), job.id)
@@ -71,20 +81,43 @@ export function openQueue({ file = ':memory:', target, mode, submit, capacity = 
   }
 
   function wake() {
-    if (worker || stopped) return
+    if (worker || stopped || held) return
     worker = new Promise(resolve => setImmediate(resolve)).then(drain).catch(() => {
       stopped = true
       console.error('Queue storage failure. Stop the service and inspect local storage.')
       for (const group of waiters.values()) for (const resolve of group) resolve('unconfirmed')
       waiters.clear()
-    }).finally(() => { worker = undefined })
+    }).finally(() => {
+      worker = undefined
+      if (!stopped && !held && next.get()) wake()
+    })
   }
 
   wake()
   return {
     get healthy() { return !stopped },
     get(owner, id) { return read.get(owner, id) },
+    get held() { return held },
+    find(id) { return any.get(id) },
     recent() { return latest.all() },
+    document(id) {
+      const pdf = documents.get(id) ?? stored.get(id)?.pdf
+      return pdf ? Buffer.from(pdf) : undefined
+    },
+    // Keeps accepting jobs without printing. Synchronous callers learn their job is still queued.
+    hold() {
+      held = true
+      for (const { id } of queued.all()) release(id, 'queued')
+    },
+    resume() {
+      held = false
+      wake()
+    },
+    purge() {
+      const ids = queued.all()
+      for (const { id } of ids) settle(id, 'cancelled')
+      return ids.length
+    },
     enqueue({ owner, key = null, pdf, copies }) {
       const now = Date.now()
       prune.run(now - day)
@@ -100,6 +133,8 @@ export function openQueue({ file = ':memory:', target, mode, submit, capacity = 
       const id = randomUUID()
       db.prepare(`INSERT INTO jobs(id,owner,request_key,digest,target,status,pdf,copies,created,updated)
         VALUES(?,?,?,?,?,'queued',?,?,?,?)`).run(id, owner, key, digest, target, pdf, copies, now, now)
+      documents.set(id, pdf)
+      if (documents.size > 20) documents.delete(documents.keys().next().value)
       wake()
       return read.get(owner, id)
     },
@@ -111,7 +146,7 @@ export function openQueue({ file = ':memory:', target, mode, submit, capacity = 
     },
     wait(owner, id) {
       const { status } = read.get(owner, id)
-      if (status !== 'queued' && status !== 'submitting') return Promise.resolve(status)
+      if ((status === 'queued' && held) || (status !== 'queued' && status !== 'submitting')) return Promise.resolve(status)
       return new Promise(resolve => {
         if (!waiters.has(id)) waiters.set(id, [])
         waiters.get(id).push(resolve)

@@ -22,10 +22,13 @@ Use the returned ID for GET or DELETE with the same authorization header.
 
 | Method | Path | Result |
 | --- | --- | --- |
-| GET | /health | Service name and mode. Does not check the printer. |
+| GET | /health | Service name, mode and `held`. Does not check the printer. |
 | POST | /v1/pair | Web only. X-Pairing-Code grants a bearer token and expiry in epoch milliseconds. |
 | POST | /v1/jobs | HTTP 202 with id and status. Web requests always return asynchronously. |
-| GET | /v1/jobs | Local token only. The 20 most recent jobs of every origin. |
+| GET | /v1/queue | Operator only. Pending jobs and the 20 most recent, of every origin, and `held`. |
+| DELETE | /v1/queue | Operator only. Cancels every queued job and returns `cancelled`. |
+| DELETE | /v1/queue/{id} | Operator only. Cancels one queued job of any origin. |
+| GET | /v1/queue/{id}/pdf | Operator only. The document, while the job is pending or among the last 20 since startup. |
 | GET | /v1/jobs/{id} | Status, copies, created and updated in epoch milliseconds. |
 | DELETE | /v1/jobs/{id} | Cancel only while queued. Returns the updated receipt. |
 
@@ -45,10 +48,18 @@ A typical first asynchronous response looks like this:
 {"ok":true,"id":"00000000-0000-4000-8000-000000000001","status":"queued","copies":1,"created":1797900000000,"updated":1797900000000}
 ```
 
+## Operator and hold
+
+Set `XML_PRINT_OPERATOR_TOKEN` to a second secret to enable `/v1/queue`. It is
+meant for the desktop application that supervises the bridge. It cannot submit
+jobs, and other credentials cannot use it. `XML_PRINT_HOLD=1` starts on hold.
+A job accepted on hold stays `queued`, also for clients that wait for the adapter.
+
 ## Supervised mode
 
 `xml-print-bridge --managed` reads commands from stdin, one per line: `pair`
-issues a code for `XML_PRINT_ORIGIN` and `quit` finishes the job in progress and
+issues a code for `XML_PRINT_ORIGIN`, `hold` keeps accepting jobs without printing,
+`resume` continues, and `quit` finishes the job in progress and
 exits. Closing stdin also stops the bridge. It writes JSON lines to stdout with
 an `event` of `ready`, `code`, `pairing_disabled` or `error`. Pairing codes appear
 in that stream, so do not log it.

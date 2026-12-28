@@ -26,6 +26,8 @@ export function manage({ input = process.stdin, output = process.stdout, proc = 
       lines.on('line', line => {
         if (line === 'quit') stop()
         else if (line === 'pair' && pairing) pairing.issue()
+        else if (line === 'hold') server.queue?.hold()
+        else if (line === 'resume') server.queue?.resume()
         else if (line === 'pair') send({ event: 'pairing_disabled' })
       })
       lines.on('close', stop)

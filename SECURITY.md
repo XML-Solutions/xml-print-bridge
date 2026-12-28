@@ -34,7 +34,10 @@ programs impersonating it. Check the terminal before pairing.
 - Configure an absolute path to a trusted local SumatraPDF installation.
   The npm package does not download, install or redistribute third-party
   programs. The Windows installer bundles unmodified Node.js and SumatraPDF
-  (GPLv3) builds pinned by SHA-256 in `windows/checksums.sh`. Rebuild it to
+  (GPLv3) builds pinned by SHA-256 in `windows/checksums.sh`, and PDFium for the
+  preview, pinned in `windows/preview/package-lock.json`. Rebuild it to
   ship their security updates.
-- The tray application creates a new local token on every start and passes it
-  only through the environment of the bridge process. It is never stored.
+- The operator token can read recent documents and cancel jobs of every origin.
+  The bridge keeps the last 20 PDFs in memory for the preview and drops them on exit.
+- The tray application creates new local and operator tokens on every start and passes them
+  only through the environment of the bridge process. They are never stored.

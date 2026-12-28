@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-28
+
+### Added
+
+- Live preview of the newest or selected label in the Windows application, including the effect of **Girar 90°**.
+- Queue controls: hold printing while still accepting jobs, cancel one job, and purge. Purging also removes this program's labels from the Windows spooler and leaves other documents alone.
+- `/v1/queue` for a desktop operator with its own `XML_PRINT_OPERATOR_TOKEN`, `hold` and `resume` in managed mode, and `held` in `/health`.
+
+### Changed
+
+- `GET /v1/jobs`, added in 0.3.0, is now `GET /v1/queue`. Local and web credentials keep seeing only their own jobs.
+
 ## [0.3.2] - 2026-12-28
 
 ### Fixed

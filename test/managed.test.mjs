@@ -34,10 +34,11 @@ async function setup(t) {
   return { dir, port, token, socket, start, url: 'http://127.0.0.1:' + port }
 }
 
-test('managed bridge pairs on request, lists jobs locally only and quits cleanly', { timeout: 20000 }, async t => {
+test('managed bridge pairs on request, lists jobs for the operator only and quits cleanly', { timeout: 20000 }, async t => {
   const { dir, port, token, socket, start, url } = await setup(t)
   await new Promise(resolve => socket.close(resolve))
-  const { child, exit, next } = start({ XML_PRINT_ORIGIN: origin })
+  const operator = randomBytes(32).toString('base64url')
+  const { child, exit, next } = start({ XML_PRINT_ORIGIN: origin, XML_PRINT_OPERATOR_TOKEN: operator })
   assert.deepEqual(await next(), { event: 'ready', port, mode: 'capture' })
   child.stdin.write('pair\n')
   const { event, code } = await next()
@@ -47,11 +48,11 @@ test('managed bridge pairs on request, lists jobs locally only and quits cleanly
   const job = await fetch(url + '/v1/jobs', { method: 'POST', body: '%PDF-1.4\nsynthetic', headers: {
     authorization: 'Bearer ' + token, 'content-type': 'application/pdf' } })
   const { id } = await job.json()
-  const { jobs } = await (await fetch(url + '/v1/jobs', { headers: { authorization: 'Bearer ' + token } })).json()
+  const { jobs } = await (await fetch(url + '/v1/queue', { headers: { authorization: 'Bearer ' + operator } })).json()
   assert.deepEqual(jobs.map(j => [j.id, j.owner, j.status]), [[id, 'local', 'captured']])
   assert.equal(jobs[0].pdf, undefined)
-  assert.equal((await fetch(url + '/v1/jobs')).status, 401)
-  assert.equal((await fetch(url + '/v1/jobs', { headers: { origin, authorization: 'Bearer ' + session } })).status, 404)
+  assert.equal((await fetch(url + '/v1/queue')).status, 401)
+  assert.equal((await fetch(url + '/v1/queue', { headers: { origin, authorization: 'Bearer ' + session } })).status, 401)
   child.stdin.write('quit\n')
   assert.deepEqual(await exit, [0, null])
   assert.ok((await readdir(dir)).includes(id + '.pdf'))

@@ -28,6 +28,10 @@ cp "$repo/LICENSE" "$app/licenses/xml-print-bridge.txt"
 printf 'SumatraPDF %s se incluye sin modificar bajo GPLv3.\r\nCódigo fuente: https://github.com/sumatrapdfreader/sumatrapdf/tree/%srel\r\n' \
   "$SUMATRA" "$SUMATRA" > "$app/licenses/sumatrapdf-fuente.txt"
 cp -r "$repo/src" "$repo/package.json" "$app/bridge/"
+mkdir "$app/preview"; cp "$here"/preview/{package.json,package-lock.json,render.mjs} "$app/preview/"
+npm ci --prefix "$app/preview" --omit=dev --ignore-scripts --no-audit --no-fund --silent
+pdfium=$app/preview/node_modules/@hyzyla/pdfium
+cat "$pdfium/LICENSE.md" "$pdfium/THIRD_PARTY_NOTICES.md" > "$app/licenses/pdfium.txt"
 if [ -n "${XML_PRINT_TEST_LABEL:-}" ]; then
   [ "$(head -c 5 "$XML_PRINT_TEST_LABEL")" = "%PDF-" ] || { echo "XML_PRINT_TEST_LABEL is not a PDF" >&2; exit 1; }
   install -m 644 "$XML_PRINT_TEST_LABEL" "$app/etiqueta-prueba.pdf"

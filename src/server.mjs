@@ -4,10 +4,14 @@ import { openQueue } from './queue.mjs'
 
 const MAX_BYTES = 2 * 1024 * 1024
 const jobRoute = /^\/v1\/jobs\/([a-f0-9-]{36})$/
+const queueRoute = /^\/v1\/queue(?:\/([a-f0-9-]{36})(\/pdf)?)?$/
 
-export function createBridge({ token, submit, mode, pairing, file, target = mode }) {
+export function createBridge({ token, submit, mode, pairing, file, target = mode, held = false, operator }) {
   if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{32,128}$/.test(token)) {
     throw new Error('Set XML_PRINT_TOKEN to 32–128 URL-safe characters.')
+  }
+  if (operator !== undefined && (!/^[A-Za-z0-9_-]{32,128}$/.test(operator) || operator === token)) {
+    throw new Error('Set XML_PRINT_OPERATOR_TOKEN to a different 32–128 character secret.')
   }
   let queue
   let uploads = 0
@@ -23,6 +27,22 @@ export function createBridge({ token, submit, mode, pairing, file, target = mode
       res.end(JSON.stringify(body))
     }
     const fail = (status, code) => reply(status, { ok: false, code })
+    // The desktop operator sees and cancels the jobs of every origin. Other credentials stay in their namespace.
+    function manage(id, document) {
+      const { method } = req
+      if (!id && method === 'GET') return reply(200, { ok: true, held: queue.held, jobs: queue.recent() })
+      if (!id && method === 'DELETE') return reply(200, { ok: true, cancelled: queue.purge() })
+      const job = id && queue.find(id)
+      if (!job) return fail(404, 'not_found')
+      if (document && method === 'GET') {
+        const pdf = queue.document(id)
+        if (!pdf) return fail(404, 'document_unavailable')
+        res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Length': pdf.length, 'Cache-Control': 'no-store' })
+        return res.end(pdf)
+      }
+      if (document || method !== 'DELETE') return fail(404, 'not_found')
+      return queue.cancel(job.owner, id) ? reply(200, { ok: true, ...queue.find(id) }) : fail(409, 'not_queued')
+    }
     async function handle() {
       const port = server.address()?.port
       const { origin, authorization } = req.headers
@@ -47,15 +67,17 @@ export function createBridge({ token, submit, mode, pairing, file, target = mode
       }
       if (req.method === 'GET' && req.url === '/health') {
         if (!queue.healthy) return fail(503, 'storage_failure')
-        return reply(200, { ok: true, service: 'xml-print-bridge', mode })
+        return reply(200, { ok: true, service: 'xml-print-bridge', mode, held: queue.held })
+      }
+      const route = queueRoute.exec(req.url)
+      if (route) {
+        if (web || !operator || !matches(authorization, 'Bearer ' + operator)) return fail(401, 'unauthorized')
+        return manage(route[1], Boolean(route[2]))
       }
       if (web ? !pairing.accepts(authorization) : !matches(authorization, 'Bearer ' + token)) {
         return fail(401, 'unauthorized')
       }
       const owner = origin ?? 'local'
-      if (!web && req.method === 'GET' && req.url === '/v1/jobs') {
-        return reply(200, { ok: true, jobs: queue.recent() })
-      }
       const id = jobRoute.exec(req.url)?.[1]
       if (id && ['GET', 'DELETE'].includes(req.method)) {
         if (!queue.get(owner, id)) return fail(404, 'not_found')
@@ -95,7 +117,8 @@ export function createBridge({ token, submit, mode, pairing, file, target = mode
     handle().catch(() => fail(503, 'request_unconfirmed'))
   })
   server.once('listening', () => {
-    queue = openQueue({ file, target, mode, submit })
+    queue = openQueue({ file, target, mode, submit, held })
+    server.queue = queue
   })
   server.once('close', () => void queue?.close())
   return server

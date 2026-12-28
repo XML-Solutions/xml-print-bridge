@@ -59,7 +59,8 @@ const adapter = destination()
 const state = resolve(env.XML_PRINT_STATE_DIR ?? join(homedir(), '.xml-print-bridge', String(port)))
 mkdirSync(state, { recursive: true, mode: 0o700 })
 checkDirectory(state)
-const server = createBridge({ token: env.XML_PRINT_TOKEN, mode, pairing,
+const server = createBridge({ token: env.XML_PRINT_TOKEN, mode, pairing, held: env.XML_PRINT_HOLD === '1',
+  operator: env.XML_PRINT_OPERATOR_TOKEN,
   file: join(state, 'queue.sqlite'), ...adapter })
 managed?.attach(server, pairing)
 server.listen(port, '127.0.0.1', () => {

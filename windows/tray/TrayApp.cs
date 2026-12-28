@@ -13,7 +13,7 @@ namespace XmlPrintBridge
         readonly NotifyIcon tray = new NotifyIcon();
         readonly ToolStripMenuItem status = new ToolStripMenuItem { Enabled = false };
         readonly ToolStripMenuItem test = new ToolStripMenuItem("Imprimir etiqueta de prueba");
-        readonly ToolStripMenuItem pause = new ToolStripMenuItem("Pausar");
+        readonly ToolStripMenuItem pause = new ToolStripMenuItem("Pausar impresión");
         readonly Icon running, idle, failed;
         readonly Bridge bridge;
         readonly Settings settings;
@@ -41,12 +41,10 @@ namespace XmlPrintBridge
             var open = new ToolStripMenuItem("Abrir", null, (s, e) => form.Reveal());
             open.Font = new Font(open.Font, FontStyle.Bold);
             test.Click += (s, e) => PrintTest();
-            pause.Click += async (s, e) =>
+            pause.Click += (s, e) =>
             {
-                pause.Enabled = false;
-                if (bridge.State == BridgeState.Stopped || bridge.State == BridgeState.Failed) Resume();
-                else await bridge.Stop();
-                pause.Enabled = true;
+                if (bridge.State == BridgeState.Failed) Resume();
+                else form.ToggleHold();
             };
             var menu = new ContextMenuStrip();
             menu.Items.AddRange(new ToolStripItem[] { status, new ToolStripSeparator(), open, test, pause,
@@ -75,8 +73,9 @@ namespace XmlPrintBridge
             var active = bridge.State == BridgeState.Running;
             status.Text = StatusForm.Describe(bridge, settings);
             test.Enabled = active;
-            pause.Text = bridge.State == BridgeState.Failed ? "Reintentar" : bridge.State == BridgeState.Stopped ? "Reanudar" : "Pausar";
-            tray.Icon = active ? running : bridge.State == BridgeState.Failed ? failed : idle;
+            pause.Enabled = active || bridge.State == BridgeState.Failed;
+            pause.Text = bridge.State == BridgeState.Failed ? "Reintentar" : settings.Held ? "Reanudar impresión" : "Pausar impresión";
+            tray.Icon = active && !settings.Held ? running : bridge.State == BridgeState.Failed ? failed : idle;
             var tip = "XML Print Bridge: " + status.Text;
             tray.Text = tip.Length > 63 ? tip.Substring(0, 60) + "..." : tip;
             if (bridge.State == BridgeState.Failed && tray.Visible)

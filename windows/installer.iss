@@ -27,6 +27,7 @@ Name: es; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\bridge"
+Type: filesandordirs; Name: "{app}\preview"
 
 [Files]
 Source: "{#Stage}\app\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion

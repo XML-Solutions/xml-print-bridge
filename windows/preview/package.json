@@ -1,0 +1,7 @@
+{
+  "name": "xml-print-bridge-preview",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@hyzyla/pdfium": "3.0.1" }
+}

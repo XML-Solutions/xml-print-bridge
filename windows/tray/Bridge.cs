@@ -16,8 +16,9 @@ namespace XmlPrintBridge
     sealed class JobRow
     {
         public DateTime Time;
-        public string Owner, Status;
+        public string Id, Owner, Status;
         public int Copies;
+        public bool Queued => Status == "queued";
     }
 
     /// <summary>Runs the bundled Node bridge and talks to it. Every event is raised on the UI thread.</summary>
@@ -28,7 +29,7 @@ namespace XmlPrintBridge
         readonly SynchronizationContext ui;
         readonly System.Windows.Forms.Timer retry = new System.Windows.Forms.Timer();
         Process process;
-        string token;
+        string token, operatorToken;
         string problemCode;
         int failures;
         Settings settings;
@@ -56,9 +57,8 @@ namespace XmlPrintBridge
             if (process != null) return;
             problemCode = null;
             var root = Path.GetDirectoryName(Application.ExecutablePath);
-            var random = new byte[32];
-            using (var source = RandomNumberGenerator.Create()) source.GetBytes(random);
-            token = Convert.ToBase64String(random).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+            token = Secret();
+            operatorToken = Secret();
             var start = new ProcessStartInfo(Path.Combine(root, "node", "node.exe"),
                 "\"" + Path.Combine(root, "bridge", "src", "main.mjs") + "\" --managed")
             {
@@ -72,6 +72,8 @@ namespace XmlPrintBridge
             env["XML_PRINT_MODE"] = settings.CaptureOnly ? "capture" : "windows";
             env["XML_PRINT_PORT"] = Port.ToString();
             env["XML_PRINT_TOKEN"] = token;
+            env["XML_PRINT_OPERATOR_TOKEN"] = operatorToken;
+            if (settings.Held) env["XML_PRINT_HOLD"] = "1";
             env["XML_PRINT_STATE_DIR"] = Settings.StateFolder;
             env["XML_PRINT_CAPTURE_DIR"] = Settings.CaptureFolder;
             env["XML_PRINT_SUMATRA"] = Path.Combine(root, "sumatra", "SumatraPDF.exe");
@@ -98,6 +100,13 @@ namespace XmlPrintBridge
                 Log.Write("No arrancó: " + error.Message);
                 Set(BridgeState.Failed, "No se pudo iniciar el servicio. Vuelve a instalar el programa.");
             }
+        }
+
+        static string Secret()
+        {
+            var random = new byte[32];
+            using (var source = RandomNumberGenerator.Create()) source.GetBytes(random);
+            return Convert.ToBase64String(random).TrimEnd('=').Replace('+', '-').Replace('/', '_');
         }
 
         static IEnumerable<string> Keys(System.Collections.Specialized.StringDictionary env)
@@ -151,6 +160,13 @@ namespace XmlPrintBridge
 
         public void RequestCode() => Send("pair");
 
+        /// <summary>While held, the bridge keeps accepting labels and prints none.</summary>
+        public void Hold(bool held)
+        {
+            Send(held ? "hold" : "resume");
+            Changed?.Invoke();
+        }
+
         void Send(string command)
         {
             try { process?.StandardInput.WriteLine(command); }
@@ -178,39 +194,71 @@ namespace XmlPrintBridge
             Set(BridgeState.Stopped, "");
         }
 
+        /// <summary>Returns the final status, or "queued" when printing is on hold.</summary>
         public Task<string> Print(string path) => Task.Run(() =>
         {
             var pdf = File.ReadAllBytes(path);
             if (pdf.Length > MaxPdf) throw new InvalidOperationException("El PDF supera los 2 MB.");
-            var request = Request("POST", "/v1/jobs");
+            var request = Request("POST", "/v1/jobs", token);
             request.ContentType = "application/pdf";
             request.ContentLength = pdf.Length;
             request.Headers["Idempotency-Key"] = Guid.NewGuid().ToString();
-            request.Timeout = 45000;
             using (var body = request.GetRequestStream()) body.Write(pdf, 0, pdf.Length);
+            request.Timeout = 45000;
             return (string)Read(request)["status"];
         });
 
         public Task<List<JobRow>> Jobs() => Task.Run(() =>
         {
             var rows = new List<JobRow>();
-            foreach (Dictionary<string, object> job in (System.Collections.IEnumerable)Read(Request("GET", "/v1/jobs"))["jobs"])
+            foreach (Dictionary<string, object> job in (System.Collections.IEnumerable)Read(Request("GET", "/v1/queue", operatorToken))["jobs"])
                 rows.Add(new JobRow
                 {
                     Time = DateTimeOffset.FromUnixTimeMilliseconds(Convert.ToInt64(job["created"])).LocalDateTime,
-                    Owner = (string)job["owner"], Status = (string)job["status"], Copies = Convert.ToInt32(job["copies"])
+                    Id = (string)job["id"], Owner = (string)job["owner"], Status = (string)job["status"],
+                    Copies = Convert.ToInt32(job["copies"])
                 });
             return rows;
         });
 
-        HttpWebRequest Request(string method, string path)
+        /// <summary>Null when the bridge no longer keeps the document.</summary>
+        public Task<byte[]> Document(string id) => Task.Run(() =>
+        {
+            try
+            {
+                using (var response = Request("GET", "/v1/queue/" + id + "/pdf", operatorToken).GetResponse())
+                using (var copy = new MemoryStream())
+                {
+                    response.GetResponseStream().CopyTo(copy);
+                    return copy.ToArray();
+                }
+            }
+            catch (WebException error) when (Code(error) == 404) { return null; }
+        });
+
+        /// <summary>False when the job had already left the queue.</summary>
+        public Task<bool> Cancel(string id) => Task.Run(() =>
+        {
+            try { Read(Request("DELETE", "/v1/queue/" + id, operatorToken)); return true; }
+            catch (WebException error) when (Code(error) == 404 || Code(error) == 409) { return false; }
+        });
+
+        public Task<int> Purge() => Task.Run(() =>
+            Convert.ToInt32(Read(Request("DELETE", "/v1/queue", operatorToken))["cancelled"]));
+
+        static int Code(WebException error)
+        {
+            using (var response = error.Response as HttpWebResponse) return response == null ? 0 : (int)response.StatusCode;
+        }
+
+        HttpWebRequest Request(string method, string path, string credential)
         {
             var request = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:" + Port + path);
             request.Method = method;
             request.Proxy = null;
             request.Timeout = 5000;
             request.ServicePoint.Expect100Continue = false;
-            request.Headers["Authorization"] = "Bearer " + token;
+            request.Headers["Authorization"] = "Bearer " + credential;
             return request;
         }
 
