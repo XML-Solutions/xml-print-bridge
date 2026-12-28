@@ -18,10 +18,15 @@ programs impersonating it. Check the terminal before pairing.
   including its scripts. Never allow an origin serving untrusted content.
   Never expose the local bearer token to websites. Avoid logging requests.
 - A pairing code works once for the configured origin. It expires in two
-  minutes or after five attempts. One in-memory session lasts eight hours.
+  minutes or after five attempts. In-memory sessions last eight hours.
   Press Enter in the interactive terminal to revoke it and issue a fresh code.
   Restarting clears browser sessions. Rotate the local token by restarting
   with a new secret. Revocation does not cancel accepted jobs.
+- A page can ask to be remembered. The browser then keeps a signing key that scripts
+  can use but not export, and the bridge stores its public part. Scripts of the
+  trusted origin can print while a page is open, so protect the application against
+  injected scripts. Anyone who uses that browser profile can print. Forget the
+  browsers from the bridge if a computer changes hands. It takes effect at once.
 - Any paired page can send PDFs to the configured destination. The PDF header
   check is a format hint, not a sanitizer. Use only trusted documents and
   updated printer drivers and renderers. A PDF may contain many pages.

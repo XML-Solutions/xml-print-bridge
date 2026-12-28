@@ -36,7 +36,9 @@ namespace XmlPrintBridge
                 idle = Badge(logo, Theme.Warning);
                 failed = Badge(logo, Theme.Danger);
             }
-            form = new StatusForm(settings, bridge, running);
+            // The taskbar shows the plain logo at the size Windows asks for. Only the tray icon carries the status dot.
+            using (var stream = typeof(TrayApp).Assembly.GetManifestResourceStream("app.ico"))
+                form = new StatusForm(settings, bridge, new Icon(stream, SystemInformation.IconSize));
             form.Test += PrintTest;
             form.Switch += SwitchLanguage;
 

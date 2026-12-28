@@ -36,6 +36,8 @@ namespace XmlPrintBridge
 
         public event Action Changed;
         public event Action<string> CodeIssued;
+        /// <summary>Browsers that connect without a code.</summary>
+        public int Remembered { get; private set; }
         public BridgeState State { get; private set; }
         public string Problem { get; private set; } = "";
 
@@ -123,10 +125,16 @@ namespace XmlPrintBridge
             if (message == null || !message.TryGetValue("event", out var name)) return;
             if ((string)name == "ready")
             {
+                Remembered = 0;
                 Log.Write("Ready. Destination: " + settings.Destination);
                 Set(BridgeState.Running, "");
             }
             else if ((string)name == "code") CodeIssued?.Invoke((string)message["code"]);
+            else if ((string)name == "devices")
+            {
+                Remembered = Convert.ToInt32(message["count"]);
+                Changed?.Invoke();
+            }
             else if ((string)name == "error")
             {
                 problemCode = Convert.ToString(message["code"]);
@@ -160,6 +168,7 @@ namespace XmlPrintBridge
         }
 
         public void RequestCode() => Send("pair");
+        public void ForgetBrowsers() => Send("forget");
 
         /// <summary>While held, the bridge keeps accepting labels and prints none.</summary>
         public void Hold(bool held)

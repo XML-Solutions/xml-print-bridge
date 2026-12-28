@@ -29,7 +29,8 @@ npm.cmd start -- --pair http://127.0.0.1:5187
 
 `--pair` takes the exact origin of your web app, without a path or trailing
 slash. It needs an interactive terminal, because that is where the code appears.
-Press Enter to end the session and get another code. Without `--pair`, every
+Press Enter to end the open sessions and get another code. Type `forget` and press
+Enter to remove the [remembered browsers](api.md#remembered-browsers). Without `--pair`, every
 browser request is denied.
 
 ## Browser demo

@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-28
+
+### Added
+
+- Remembered browsers: with `remember: true` a computer pairs once and connects again after a reload, after eight hours or after a restart. The browser keeps a key that cannot be exported.
+- `connect` and `forget` in the browser client, `/v1/session`, and `version` in `/health`.
+- Count of remembered browsers in the Windows application, with a way to forget them.
+
+### Changed
+
+- The taskbar shows the XML Studio icon without the status dot, at its native size.
+- Several tabs of a remembered browser can have a session at the same time.
+
 ## [0.5.1] - 2026-12-28
 
 ### Added
