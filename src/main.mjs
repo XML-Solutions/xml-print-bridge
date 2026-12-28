@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createBridge } from './server.mjs'
 import { createPairing } from './pairing.mjs'
+import { openDevices } from './devices.mjs'
 import { manage } from './managed.mjs'
 import { captureAdapter, cupsAdapter, windowsAdapter } from './adapters.mjs'
 
@@ -42,33 +43,45 @@ function destination() {
   throw new Error('XML_PRINT_MODE must be capture, cups or windows.')
 }
 
+const adapter = destination()
+const state = resolve(env.XML_PRINT_STATE_DIR ?? join(homedir(), '.xml-print-bridge', String(port)))
+mkdirSync(state, { recursive: true, mode: 0o700 })
+checkDirectory(state)
+
 const args = process.argv.slice(2)
 let pairing
+const devices = openDevices({ file: join(state, 'browsers.json'), onChange: () => managed?.devices(pairing.remembered()) })
 const managed = args.length === 1 && args[0] === '--managed' ? manage() : undefined
 if (managed) {
-  if (env.XML_PRINT_ORIGIN) pairing = createPairing(env.XML_PRINT_ORIGIN, managed.code)
+  if (env.XML_PRINT_ORIGIN) pairing = createPairing(env.XML_PRINT_ORIGIN, managed.code, Date.now, devices)
 } else if (args.length) {
   if (args.length !== 2 || args[0] !== '--pair' || !process.stderr.isTTY || !process.stdin.isTTY) {
     throw new Error('Run --pair https://your-app.example in an interactive terminal.')
   }
   pairing = createPairing(args[1], code => {
     console.error('Only enter this code at ' + pairing.origin + ' (2 minutes): ' + code)
-  })
+  }, Date.now, devices)
 }
-const adapter = destination()
-const state = resolve(env.XML_PRINT_STATE_DIR ?? join(homedir(), '.xml-print-bridge', String(port)))
-mkdirSync(state, { recursive: true, mode: 0o700 })
-checkDirectory(state)
 const server = createBridge({ token: env.XML_PRINT_TOKEN, mode, pairing, held: env.XML_PRINT_HOLD === '1',
   operator: env.XML_PRINT_OPERATOR_TOKEN,
   file: join(state, 'queue.sqlite'), ...adapter })
 managed?.attach(server, pairing)
 server.listen(port, '127.0.0.1', () => {
-  if (managed) return managed.ready(port, mode)
+  if (managed) {
+    managed.ready(port, mode)
+    if (pairing?.remembered()) managed.devices(pairing.remembered())
+    return
+  }
   console.log('XML Print Bridge: http://127.0.0.1:' + port + ' (' + mode + ')')
   if (pairing) {
-    console.error('Press Enter to revoke the current session and issue a fresh code. Ctrl+C stops the bridge.')
-    process.stdin.on('data', () => pairing.issue())
+    console.error('Remembered browsers: ' + pairing.remembered() + '. Type forget and Enter to remove them.')
+    console.error('Press Enter to end the current sessions and issue a fresh code. Ctrl+C stops the bridge.')
+    process.stdin.on('data', data => {
+      if (data.toString().trim() === 'forget') {
+        pairing.forget()
+        console.error('Every browser needs a code again.')
+      } else pairing.issue()
+    })
     pairing.issue()
   }
 })

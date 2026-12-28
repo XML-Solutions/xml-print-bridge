@@ -1,7 +1,9 @@
 import http from 'node:http'
+import { readFileSync } from 'node:fs'
 import { matches } from './pairing.mjs'
 import { openQueue } from './queue.mjs'
 
+const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 const MAX_BYTES = 2 * 1024 * 1024
 const MAX_DISCARDED = 32 * 1024 * 1024
 const jobRoute = /^\/v1\/jobs\/([a-f0-9-]{36})$/
@@ -67,20 +69,32 @@ export function createBridge({ token, submit, mode, pairing, file, target = mode
         res.setHeader('Access-Control-Allow-Origin', origin)
         if (req.method === 'OPTIONS') {
           res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE')
-          res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Print-Copies, Idempotency-Key, Prefer, X-Pairing-Code, X-Capture-Only')
+          res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Print-Copies, Idempotency-Key, Prefer, X-Pairing-Code, X-Capture-Only, X-Device-Key, X-Device-Id, X-Device-Challenge, X-Device-Signature')
           if (req.headers['access-control-request-private-network'] === 'true') {
             res.setHeader('Access-Control-Allow-Private-Network', 'true')
           }
           return reply(204)
         }
         if (req.method === 'POST' && req.url === '/v1/pair') {
-          const grant = pairing.exchange(req.headers['x-pairing-code'])
+          const key = req.headers['x-device-key']
+          if (key !== undefined && !pairing.validKey(key)) return fail(400, 'invalid_device_key')
+          const grant = pairing.exchange(req.headers['x-pairing-code'], key)
           return grant ? reply(200, { ok: true, ...grant }) : fail(401, 'pairing_denied')
+        }
+        // A remembered browser asks for a challenge, signs it and gets a session without a code.
+        if (req.method === 'POST' && req.url === '/v1/session') {
+          const { 'x-device-id': id, 'x-device-challenge': challenge, 'x-device-signature': signature } = req.headers
+          if (challenge === undefined) {
+            const value = pairing.challenge(id)
+            return value ? reply(200, { ok: true, challenge: value }) : fail(401, 'device_unknown')
+          }
+          const grant = pairing.resume(id, challenge, signature)
+          return grant ? reply(200, { ok: true, ...grant }) : fail(401, 'device_denied')
         }
       }
       if (req.method === 'GET' && req.url === '/health') {
         if (!queue.healthy) return fail(503, 'storage_failure')
-        return reply(200, { ok: true, service: 'xml-print-bridge', mode, held: queue.held })
+        return reply(200, { ok: true, service: 'xml-print-bridge', version, mode, held: queue.held })
       }
       const route = queueRoute.exec(req.url)
       if (route) {
@@ -89,6 +103,12 @@ export function createBridge({ token, submit, mode, pairing, file, target = mode
       }
       if (web ? !pairing.accepts(authorization) : !matches(authorization, 'Bearer ' + token)) {
         return fail(401, 'unauthorized')
+      }
+      if (web && req.method === 'DELETE' && req.url === '/v1/session') {
+        const device = pairing.deviceOf(authorization)
+        if (!device) return fail(404, 'device_unknown')
+        pairing.forget(device)
+        return reply(200, { ok: true })
       }
       const owner = origin ?? 'local'
       const id = jobRoute.exec(req.url)?.[1]

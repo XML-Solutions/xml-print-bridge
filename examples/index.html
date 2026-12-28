@@ -7,7 +7,8 @@
   <h1>XML Print Bridge</h1>
   <p>Local PDF capture demo. Use a synthetic PDF up to 2 MiB.</p>
   <p><label>One-time code <input id="code" type="password" autocomplete="off"></label>
-  <button id="pair">Pair</button></p>
+  <label><input type="checkbox" id="remember" checked> Remember this browser</label>
+  <button id="pair">Pair</button> <button id="forget">Forget this browser</button></p>
   <p><label>PDF <input type="file" id="pdf" accept="application/pdf"></label>
   <button id="send" disabled>Capture</button></p>
   <output id="result" aria-live="polite">Waiting for pairing</output>

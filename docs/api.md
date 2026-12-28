@@ -22,8 +22,10 @@ Use the returned ID for GET or DELETE with the same authorization header.
 
 | Method | Path | Result |
 | --- | --- | --- |
-| GET | /health | Service name, mode and `held`. Does not check the printer. |
+| GET | /health | Service name, `version`, mode and `held`. Does not check the printer. |
 | POST | /v1/pair | Web only. X-Pairing-Code grants a bearer token and expiry in epoch milliseconds. |
+| POST | /v1/session | Web only. Opens a session for a [remembered browser](#remembered-browsers). |
+| DELETE | /v1/session | Web only. Forgets the browser of this session. |
 | POST | /v1/jobs | HTTP 202 with id and status. Web requests always return asynchronously. |
 | GET | /v1/queue | Operator only. Pending jobs and the 20 most recent, of every origin, and `held`. |
 | DELETE | /v1/queue | Operator only. Cancels every queued job and returns `cancelled`. |
@@ -41,12 +43,30 @@ with the same key returns 409. Cancellation does not free that key.
 
 Local clients without Prefer: respond-async wait for the adapter, preserving
 the 0.1 response. Use asynchronous mode for batches and poll at a moderate
-interval. The browser client exposes pair, submit, status and cancel.
+interval. The browser client exposes connect, pair, forget, submit, status and cancel.
 A typical first asynchronous response looks like this:
 
 ```json
 {"ok":true,"id":"00000000-0000-4000-8000-000000000001","status":"queued","copies":1,"created":1797900000000,"updated":1797900000000}
 ```
+
+## Remembered browsers
+
+The browser client does all of this when `pair` receives `remember: true`.
+
+1. The page creates an ECDSA P-256 key that cannot be exported and sends the public
+   part, in SPKI and base64url, as `X-Device-Key` with the pairing code. The answer
+   includes the `device` ID.
+2. To open a session later, it sends `POST /v1/session` with `X-Device-Id` and
+   receives a `challenge` that works once within 60 seconds.
+3. It repeats the request with `X-Device-Challenge` and `X-Device-Signature`, the
+   SHA-256 signature in IEEE P1363 format of these three lines joined by `\n`:
+   `xml-print-bridge session`, the origin and the challenge. The answer has the same
+   token and expiry as pairing.
+
+The bridge keeps up to 20 browsers in `browsers.json`, in its state directory. One
+that is not used for 180 days is forgotten. Each belongs to the origin that paired
+it. A new code ends the open sessions, and remembered browsers open another one.
 
 ## Operator and hold
 
@@ -58,10 +78,10 @@ A job accepted on hold stays `queued`, also for clients that wait for the adapte
 ## Supervised mode
 
 `xml-print-bridge --managed` reads commands from stdin, one per line: `pair`
-issues a code for `XML_PRINT_ORIGIN`, `hold` keeps accepting jobs without printing,
+issues a code for `XML_PRINT_ORIGIN`, `forget` removes every remembered browser, `hold` keeps accepting jobs without printing,
 `resume` continues, and `quit` finishes the job in progress and
 exits. Closing stdin also stops the bridge. It writes JSON lines to stdout with
-an `event` of `ready`, `code`, `pairing_disabled` or `error`. Pairing codes appear
+an `event` of `ready`, `code`, `devices` (with the `count` of remembered browsers), `pairing_disabled` or `error`. Pairing codes appear
 in that stream, so do not log it.
 
 ## Failure handling
@@ -70,10 +90,10 @@ Errors have the form `{"ok":false,"code":"..."}`.
 
 | HTTP | Codes |
 | --- | --- |
-| 400 | `invalid_idempotency_key`, `invalid_copies`, `invalid_pdf` |
-| 401 | `pairing_denied`, `unauthorized` |
+| 400 | `invalid_device_key`, `invalid_idempotency_key`, `invalid_copies`, `invalid_pdf` |
+| 401 | `pairing_denied`, `unauthorized`, `device_unknown`: pair again, `device_denied`: wrong signature or used challenge |
 | 403 | `local_client_required`: wrong Host header, or an origin that is not paired |
-| 404 | `not_found`, `document_unavailable` |
+| 404 | `device_unknown`, `not_found`, `document_unavailable` |
 | 409 | `key_conflict`, `not_queued`, `capture_required` |
 | 411, 413, 415 | `content_length_required`, `pdf_too_large`, `pdf_required` |
 | 429 | `busy`: eight uploads in progress. `queue_full`: 100 unfinished jobs |

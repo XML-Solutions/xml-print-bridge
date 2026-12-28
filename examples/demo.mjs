@@ -9,12 +9,25 @@ byId('pdf').onchange = () => { key = undefined }
 byId('pair').onclick = async () => {
   send.disabled = true
   try {
-    await client.pair(byId('code').value)
+    await client.pair(byId('code').value, { remember: byId('remember').checked })
     send.disabled = false
     show('Paired. Select a PDF to capture.')
   } catch (error) { show(error.message) }
   finally { byId('code').value = '' }
 }
+byId('forget').onclick = async () => {
+  try {
+    await client.forget()
+    send.disabled = true
+    show('Forgotten. Enter a code to pair again.')
+  } catch (error) { show(error.message) }
+}
+// A remembered browser needs no code after a reload.
+client.connect().then(expires => {
+  if (!expires) return
+  send.disabled = false
+  show('Connected. Select a PDF to capture.')
+}, error => show(error.message))
 send.onclick = async () => {
   const pdf = byId('pdf').files[0]
   if (!pdf) return show('Choose a PDF first.')

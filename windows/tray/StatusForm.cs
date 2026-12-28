@@ -30,6 +30,8 @@ namespace XmlPrintBridge
         readonly JobList jobs = new JobList();
         readonly Toggle rotate = new Toggle(Language.T("Turn 90°", "Girar 90°"));
         readonly Toggle startup = new Toggle(Language.T("Start with Windows", "Iniciar con Windows"));
+        readonly Label remembered = Caption("", Theme.Text, Theme.Muted);
+        readonly LinkLabel forget;
         readonly Label queue = Caption("", Theme.Text, Theme.Slate);
         readonly Label empty = Caption(Language.T("No jobs yet.", "Aún no hay trabajos."), Theme.Text, Theme.Muted);
         readonly Label paperText = Caption("", Theme.Text, Theme.Muted);
@@ -66,6 +68,8 @@ namespace XmlPrintBridge
             jobs.Resize += (s, e) => jobs.Fit(180, 0, 70, 170);
             codeText.Input.ReadOnly = true;
 
+            forget = Link(Language.T("Forget", "Olvidar"), ForgetBrowsers, Theme.Slate);
+
             var label = new Section(1);
             Row(label, Heading(Language.T("Preview", "Vista previa")));
             label.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -87,6 +91,10 @@ namespace XmlPrintBridge
             caption.Margin = new Padding(0, 12, 0, 4);
             Wide(setup, caption);
             Row(setup, codeText, code);
+            remembered.Margin = new Padding(0, 10, 12, 0);
+            forget.Margin = new Padding(0, 10, 0, 0);
+            var browsers = Bar(remembered, forget);
+            Wide(setup, browsers);
             setup.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             setup.RowCount++;
 
@@ -109,7 +117,7 @@ namespace XmlPrintBridge
             page.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 54));
             page.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 46));
             page.RowStyles.Add(new RowStyle(SizeType.Absolute, 64));
-            page.RowStyles.Add(new RowStyle(SizeType.Absolute, 326));
+            page.RowStyles.Add(new RowStyle(SizeType.Absolute, 340));
             page.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             page.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
             page.Controls.Add(Brand(), 0, 0);
@@ -206,7 +214,7 @@ namespace XmlPrintBridge
         static FlowLayoutPanel Bar(params Control[] items)
         {
             var bar = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty, BackColor = Theme.Base };
-            items[items.Length - 1].Margin = Padding.Empty;
+            if (items[items.Length - 1] is FlatButton last) last.Margin = Padding.Empty;
             bar.Controls.AddRange(items);
             return bar;
         }
@@ -244,6 +252,9 @@ namespace XmlPrintBridge
                 : active ? Theme.Emerald : Theme.Slate;
             test.Enabled = other.Enabled = active && !printing;
             code.Enabled = active && settings.Origin.Length > 0;
+            remembered.Visible = active && settings.Origin.Length > 0;
+            forget.Visible = remembered.Visible && bridge.Remembered > 0;
+            remembered.Text = Language.T("Remembered browsers: ", "Navegadores recordados: ") + bridge.Remembered;
             save.Enabled = !saving;
             hold.Enabled = active;
             hold.Text = settings.Held ? Language.T("Resume printing", "Reanudar impresión") : Language.T("Pause printing", "Pausar impresión");
@@ -341,6 +352,12 @@ namespace XmlPrintBridge
         JobRow Selected => jobs.SelectedItems.Count == 0 ? null : (JobRow)jobs.SelectedItems[0].Tag;
         static string Labels(int count) => count + (count == 1 ? Language.T(" job", " trabajo") : Language.T(" jobs", " trabajos"));
         bool Ask(string text, string action) => Prompt.Show(this, text, action);
+
+        void ForgetBrowsers()
+        {
+            if (Ask(Language.T("These browsers will need a new code to print.", "Estos navegadores necesitarán un código nuevo para imprimir."),
+                Language.T("Forget browsers", "Olvidar navegadores"))) bridge.ForgetBrowsers();
+        }
 
         public void ToggleHold()
         {

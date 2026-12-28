@@ -25,7 +25,8 @@ computer can.
    build variables, a repository or a chat. The browser authenticates only with a
    pairing code typed by a person.
 3. NEVER store the session token or the pairing code in cookies, localStorage,
-   URLs, logs or analytics. The client keeps the token in memory.
+   URLs, logs or analytics. To avoid asking again, use `remember: true`: the client
+   keeps a key that cannot be exported.
 4. ALWAYS create one idempotency key per intended print and store it before the
    first request. Reuse the same key, PDF and copies when retrying. Use a new
    key only when a person asks for a reprint.
@@ -84,7 +85,9 @@ code that runs in the browser.
 
 ```ts
 createPrintClient(port = 17892): {
-  pair(code: string): Promise<number>          // session expiry, epoch milliseconds
+  connect(): Promise<number | null>            // null: this browser needs a code
+  pair(code: string, options?: { remember?: boolean }): Promise<number> // session expiry, epoch milliseconds
+  forget(): Promise<void>                      // remove this browser from the bridge
   submit(pdf: Blob | ArrayBuffer | Uint8Array, options: {
     key: string                                // 1 to 128 of A-Z a-z 0-9 _ . : -
     copies?: number                            // 1 to 100
@@ -100,8 +103,12 @@ Failures throw an `Error` whose `message` is a code from the table below. If the
 bridge is not running or the browser blocks the request, `fetch` throws a
 `TypeError`.
 
-Create a single client for the whole application. Pairing again ends the previous
-session, and a page reload needs a new code.
+Create a single client for the whole application. When the print view opens, call
+`connect()`. If it returns `null`, ask for a code and call `pair(code, { remember:
+true })`. Ask the user before remembering a shared computer. The client renews the
+session by itself after a reload, 8 hours or a bridge restart. A browser is
+forgotten after 180 days without use. `connect` and `remember` need bridge 0.6.0 or
+newer: `GET /health` returns its `version`.
 
 ## Step 4: Create the PDF
 
@@ -132,10 +139,11 @@ export async function sendLabel(pdf, request, { captureOnly = false } = {}) {
 
 The interface needs:
 
-- a field for the pairing code, shown when there is no session or after
+- a field for the pairing code, shown when `connect()` returns `null` or after
   `pairing_required` or `unauthorized`;
 - a disabled button while a request is in progress;
 - a message for each status and for "the bridge is not running";
+- a way to disconnect this computer, which calls `forget()`;
 - a separate reprint action, which creates a new key.
 
 | Status | Meaning | What to tell the person |
@@ -159,7 +167,8 @@ Run these checks and report each result. Do not claim one you did not run.
 - [ ] A label ends as `captured`, and the saved PDF has the right size and data.
 - [ ] Sending the same request twice returns the same job `id`.
 - [ ] With the bridge stopped, the interface explains it and stays usable.
-- [ ] After a page reload, the interface asks for a new code.
+- [ ] After a page reload and a bridge restart, it prints without a new code.
+- [ ] After `forget()`, the interface asks for a code.
 - [ ] No token or code appears in the bundle, storage, URLs or logs.
 - [ ] The application's own tests, type check and linter pass.
 
@@ -174,7 +183,9 @@ size, orientation and barcode before enabling batches. Remember that
 | `TypeError` from `fetch` | Bridge stopped, or blocked by the policy or the browser | Check that it runs, then `connect-src` and browser permission |
 | `local_client_required` | The page origin is not the configured one | Fix the origin in the bridge |
 | `pairing_denied` | Wrong, used or expired code: 2 minutes, 5 attempts | Get a new code |
-| `pairing_required`, `unauthorized` | No session, or it ended: 8 hours, restart or a new code | Pair again, then retry with the same key |
+| `pairing_required`, `unauthorized` | No session and this browser is not remembered | Pair again, then retry with the same key |
+| `device_denied` | The signature or its challenge is not valid | Call `connect()` again. If it repeats, `forget()` and pair |
+| `invalid_device_key` | The browser key is not P-256 | Use the client without changes |
 | `invalid_idempotency_key` | Missing or invalid key | Fix the key |
 | `key_conflict` | Same key with other bytes, copies or printer | Send the original PDF, or a new key if it is a new print |
 | `capture_required` | `captureOnly` against a real printer | Switch the bridge to capture for tests |

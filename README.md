@@ -28,7 +28,8 @@ flowchart LR
 ```
 
 1. The bridge runs on the computer with the printer and accepts one web origin.
-2. A person types a one-time code in your page to pair it for up to 8 hours.
+2. A person types a one-time code in your page. The browser can be remembered, so
+   this happens once per computer.
 3. Your page sends the PDF with a key. The same key never creates a second job.
 4. The bridge hands it to the driver and reports the result.
 
@@ -52,7 +53,8 @@ npm install github:XML-Solutions/xml-print-bridge
 import { createPrintClient } from 'xml-print-bridge/client'
 
 const printer = createPrintClient()
-await printer.pair(codeTypedByTheUser)
+// Remembered browsers connect without a code.
+if (!await printer.connect()) await printer.pair(codeTypedByTheUser, { remember: true })
 
 // Save the key before sending. Reuse it to retry, change it to reprint.
 const job = await printer.submit(pdfBlob, { key: savedRequestId, copies: 1 })
@@ -98,7 +100,6 @@ helps others.
 Current limits:
 
 - One web origin and one printer per bridge.
-- A page reload asks for a new code.
 - The Windows installer is not code-signed.
 - There is no macOS printing backend, only capture.
 - The paper size comes from the driver. The loaded roll is not detected.

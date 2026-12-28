@@ -1,6 +1,6 @@
 {
   "name": "xml-print-bridge",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Print PDF labels from a web app to a local printer, with pairing, a durable queue and no cloud",
   "keywords": [
     "label-printer",

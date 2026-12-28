@@ -13,13 +13,15 @@ at the bottom of the window.
 2. Click **Print test label**. The ruler must measure 80 mm on paper.
 3. Type the address of your web app under **Address**, for example
    `https://app.example.org`, and click **Save**.
-4. Click **Show code** and type the code in your web app.
+4. Click **Show code** and type the code in your web app. If the app remembers the
+   browser, you do this once per computer and browser.
 
 | Control | Spanish | What it does |
 | --- | --- | --- |
 | Preview | Vista previa | Shows the selected job, the newest one or the test label |
 | Paper in Windows | Papel en Windows | Paper size set in the driver. Turns yellow if the label has another size |
 | Turn 90° | Girar 90° | Use it if labels come out sideways, then save |
+| Remembered browsers: Forget | Navegadores recordados: Olvidar | Makes every remembered browser ask for a code again |
 | Pause printing | Pausar impresión | Keeps receiving jobs without printing them |
 | Cancel job | Cancelar trabajo | Cancels the selected job if it is still waiting |
 | Clear queue | Vaciar cola | Cancels everything waiting and removes this program's documents from the Windows queue. Other documents stay |
